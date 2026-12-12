@@ -19,6 +19,17 @@ docker compose up --build
 ```
 Open http://localhost:3000. The API is at http://localhost:8000/api/health.
 
+## Who pays for runs (API keys and promo codes)
+No login. Visitors either add their own Olostep and Gemini keys on the **API keys** page (stored only in their browser, sent as
+`X-Olostep-Key` / `X-Gemini-Key`, used for that run, never saved on the server), or redeem a promo code for a few free runs on
+the server's keys. A run is one customer search or lookup, one owner report or one follow-up; confirmations are free, and a
+failed run gives its credit back.
+
+| Env | Meaning |
+|---|---|
+| `ACCESS_GATE=on` (default) | Server keys are used only with promo credits. Set `off` for a local demo where anyone can run. |
+| `PROMO_CODES=ZAIQA-DEMO:2:200,JUDGES:10` | `CODE:credits[:max redemptions]`. Each visitor (by IP) can redeem a code once. |
+
 ## Run locally (dev)
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt

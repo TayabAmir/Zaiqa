@@ -24,6 +24,9 @@ CACHE_DIR = Path(os.getenv("CACHE_DIR", Path(__file__).resolve().parents[2] / "d
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 
+from .access import key_rejected, olostep_key  # noqa: E402
+
+
 class OlostepError(RuntimeError):
     pass
 
@@ -42,8 +45,11 @@ class Olostep:
         self.api_key = api_key or os.getenv("OLOSTEP_API_KEY", "")
         self.timeout = timeout
 
+    def _key(self) -> str:
+        return olostep_key() or self.api_key  # visitor's own key for this run, else the server key
+
     def _headers(self) -> dict:
-        return {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+        return {"Authorization": f"Bearer {self._key()}", "Content-Type": "application/json"}
 
     async def _post(self, kind: str, path: str, payload: dict, use_cache: bool = True) -> dict:
         cache = _key(kind, payload)
@@ -51,13 +57,16 @@ class Olostep:
             return json.loads(cache.read_text())
         if _offline():
             raise OlostepError(f"OFFLINE and no cache for {kind}")
-        if not self.api_key:
-            raise OlostepError("OLOSTEP_API_KEY is not set")
+        if not self._key():
+            raise OlostepError("No Olostep API key: add yours on the API keys page")
         last = None
         for attempt in range(3):
             try:
                 async with httpx.AsyncClient(timeout=self.timeout) as c:
                     r = await c.post(f"{API}{path}", headers=self._headers(), json=payload)
+                    if r.status_code == 401:
+                        key_rejected("olostep")
+                        raise OlostepError(f"{path} 401: {r.text[:200]}")
                 if r.status_code in (429, 500, 504) and attempt < 2:
                     last = f"{r.status_code}: {r.text[:200]}"
                     await asyncio.sleep(2 * (attempt + 1))

@@ -129,14 +129,16 @@ def brand_profile(name: str, collected: list[dict], focus: str | None = None) ->
     prices = [m["price_pkr"] for m in menu if m.get("price_pkr")]
     burgers = [m["price_pkr"] for m in menu if m.get("price_pkr") and re.search(r"burger", m["name"], re.I) and not m.get("in_deal")]
     deals = [d for c in collected for d in c.get("deals", [])]
+    has_menu = bool(menu)  # no menu page read -> unknown, not zero
     prof = {
         "name": name,
         "rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
         "review_count": next((c.get("review_count") for c in collected if c.get("review_count")), None),
-        "menu_items": len({m["name"] for m in menu}),
+        "menu_items": len({m["name"] for m in menu}) if has_menu else None,
         "median_price": int(median(prices)) if prices else None,
         "median_burger_price": int(median(burgers)) if burgers else None,
-        "deals": len({d["name"] for d in deals}),
+        "deals": len({d["name"] for d in deals}) if has_menu else None,
+        "menu_source": sorted({m.get("platform", "") for m in menu}) if has_menu else [],
         "deal_names": sorted({d["name"] for d in deals})[:6],
     }
     if focus:
@@ -202,6 +204,8 @@ async def compare(brand_prof: dict, comp_profs: list[dict], diag: dict, focus: s
     system = (
         "You are a restaurant growth analyst. Compare the brand with each competitor using ONLY the data given. "
         "Be concrete and numeric (prices in Rs, ratings, deal counts, menu position). "
+        "A null value means the data was NOT collected: never describe it as zero or as missing from the menu, "
+        "and do not compare on that dimension. "
         "If a focus item is given, compare that same item across competitors first (price, deal inclusion, menu position)."
     )
     user = f"Brand: {dumps(brand_prof)}\nBrand problems: {dumps({k: diag[k] for k in ('negative_by_type', 'primary_problem')})}\nCompetitors: {dumps(comp_profs)}"
@@ -216,7 +220,7 @@ async def write_report(brand: str, mode: str, focus: str | None, diag: dict, hea
     system = (
         "You are Zaiqa, a growth advisor for Pakistani restaurant owners. Write a sharp, data-backed report. "
         "Separate kitchen problems from delivery problems explicitly. Every claim must point to numbers or original quotes "
-        "from the input. Fixes must be specific actions doable this week (e.g. 'switch fries to vented boxes', "
+        "from the input. A null value means not collected, never zero. Fixes must be specific actions doable this week (e.g. 'switch fries to vented boxes', "
         "'add the zinger to the Rs 1,499 family deal', 'move it into the top 5 on Foodpanda'). " + LANG_NOTE
     )
     system += " Draft replies MUST mirror the reviewer's language: Roman Urdu reviews get Roman Urdu (mixed with English) replies."

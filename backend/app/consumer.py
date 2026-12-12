@@ -19,7 +19,7 @@ from .graph import _dump, _unique_reviews, log
 from .llm import dumps, structured
 from .models import Source
 from .olostep import OlostepError, olostep
-from .sources import brand_match, collect_source, discover, foodpanda_base, scrape_foodpanda
+from .sources import UNSUPPORTED_SOCIAL, brand_match, collect_source, discover, foodpanda_base, scrape_foodpanda
 
 
 # ------------------------------------------------------------------ LLM schemas
@@ -243,6 +243,7 @@ async def node_find(state: CState) -> dict:
                            "note": "No restaurants found on Foodpanda for this search."}}
 
     log(state, f"Reading menus and reviews of {len(picked)} places in parallel…", "tool")
+    log(state, UNSUPPORTED_SOCIAL)
     pages = await asyncio.gather(*(scrape_foodpanda(c["url"], c["key"]) for c in picked), return_exceptions=True)
 
     toks = [t for t in re.findall(r"[a-z]+", dish.lower()) if len(t) > 2]
@@ -348,6 +349,7 @@ async def node_lookup(state: CState) -> dict:
 
     log(state, f"Reading {len(chosen)} pages ({len(fp[:4])} Foodpanda, {len(maps[:1])} Maps, {len(review_sites[:3])} review sites, "
                f"{len(reddit)} Reddit threads)…", "tool")
+    log(state, UNSUPPORTED_SOCIAL)
     pages = await asyncio.gather(*(collect_source(s, brand) for s in chosen), return_exceptions=True)
     collected = []
     for s, p in zip(chosen, pages):

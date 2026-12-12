@@ -14,11 +14,12 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi import FastAPI, HTTPException, Request  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from langgraph.types import Command  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from . import access  # noqa: E402
 from .consumer import consumer_graph  # noqa: E402
 from .graph import LOGGERS, graph  # noqa: E402
 
@@ -48,6 +49,7 @@ class Run:
         self.error: Optional[str] = None
         self.created = time.time()
         self.task: Optional[asyncio.Task] = None
+        self.payer: Optional[access.Payer] = None  # whose keys pay; visitor keys live here in memory only
 
     def log(self, msg: str, kind: str = "info") -> None:
         self.logs.append({"t": round(time.time() - self.created, 1), "msg": msg, "kind": kind})
@@ -73,23 +75,42 @@ def cfg(rid: str) -> dict:
 async def drive(run: Run, inp: Any) -> None:
     """Run the graph until it finishes or hits an interrupt."""
     run.status, run.pending = "running", None
+    bad: set = set()
+    if run.payer and run.payer.mode == "own_keys":  # this task (and its child tasks) use the visitor's keys
+        access.OLOSTEP_KEY.set(run.payer.olostep)
+        access.GEMINI_KEY.set(run.payer.gemini)
+        access.BAD_KEYS.set(bad)
     try:
         async for chunk in run.graph.astream(inp, cfg(run.id), stream_mode="updates"):
+            if bad:
+                raise RuntimeError(access.rejected_message(bad))
             if "__interrupt__" in chunk:
                 run.pending = chunk["__interrupt__"][0].value
                 run.status = "waiting"
                 return
+        if bad:
+            raise RuntimeError(access.rejected_message(bad))
         snap = await run.graph.aget_state(cfg(run.id))
         run.report = snap.values.get("answer") if run.kind == "customer" else snap.values.get("report")
         run.status = "done"
         run.save({k: v for k, v in snap.values.items() if k != "report"})
     except Exception as e:  # noqa: BLE001
-        run.status, run.error = "error", f"{type(e).__name__}: {e}"
+        run.status, run.error = "error", (access.rejected_message(bad) if bad else f"{type(e).__name__}: {e}")
         run.log(run.error, "error")
+        if run.payer:
+            run.payer.refund()  # a failed run doesn't use up a promo credit
         run.save()
 
 
-def start(run: Run, inp: Any) -> None:
+def pay(request: Request) -> access.Payer:
+    try:
+        return access.charge(request.headers)
+    except access.AccessError as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+def start(run: Run, inp: Any, payer: Optional[access.Payer] = None) -> None:
+    run.payer = payer
     RUNS[run.id] = run
     LOGGERS[run.id] = run.log
     run.task = asyncio.create_task(drive(run, inp))
@@ -117,12 +138,13 @@ def health():
 
 
 @app.post("/api/runs")
-async def create_run(req: StartReq):
+async def create_run(req: StartReq, request: Request):
     if not req.brand.strip():
         raise HTTPException(400, "brand is required")
+    payer = pay(request)
     run = Run(uuid.uuid4().hex[:12], req.brand.strip(), req.city.strip() or "Lahore")
     run.log(f"Starting Zaiqa for {run.brand}, {run.city}", "step")
-    start(run, {"run_id": run.id, "brand": run.brand, "city": run.city, "links": req.links})
+    start(run, {"run_id": run.id, "brand": run.brand, "city": run.city, "links": req.links}, payer)
     return {"id": run.id}
 
 
@@ -151,7 +173,7 @@ async def resume(rid: str, req: ResumeReq):
 
 
 @app.post("/api/runs/{rid}/followup")
-async def followup(rid: str, req: FollowupReq):
+async def followup(rid: str, req: FollowupReq, request: Request):
     """New focused run that reuses the parent's confirmed sources, collected data and competitors."""
     parent = RUNS.get(rid)
     state = None
@@ -164,12 +186,13 @@ async def followup(rid: str, req: FollowupReq):
     if not state:
         raise HTTPException(409, "parent run has no finished data")
     brand, city = state["brand"], state["city"]
+    payer = pay(request)
     run = Run(uuid.uuid4().hex[:12], brand, city, parent=rid)
     run.log(f"Focused question: “{req.question}” — reusing collected data", "step")
     inp = {k: state.get(k) for k in ("brand", "city", "links", "sources", "collected", "competitors", "competitor_data")}
     inp.update({"run_id": run.id, "mode": "focused", "focus": req.question, "insights": state.get("insights") or [], "report": None,
                 "competitors": state.get("competitors") or []})
-    start(run, inp)
+    start(run, inp, payer)
     return {"id": run.id}
 
 
@@ -179,13 +202,14 @@ class AskReq(BaseModel):
 
 
 @app.post("/api/ask")
-async def ask(req: AskReq):
+async def ask(req: AskReq, request: Request):
     """Customer (B2C) question: 'best karahi in Lahore', 'reviews about Daily Deli Co'."""
     q = req.query.strip()
     if not q:
         raise HTTPException(400, "query is required")
+    payer = pay(request)
     run = Run(uuid.uuid4().hex[:12], q, req.city.strip() or "Lahore", kind="customer")
-    start(run, {"run_id": run.id, "query": q, "city": run.city})
+    start(run, {"run_id": run.id, "query": q, "city": run.city}, payer)
     return {"id": run.id}
 
 
@@ -194,3 +218,22 @@ def list_runs():
     with db() as con:
         rows = con.execute("SELECT id,brand,city,status,created FROM runs ORDER BY created DESC LIMIT 20").fetchall()
     return [{"id": r[0], "brand": r[1], "city": r[2], "status": r[3], "created": r[4]} for r in rows]
+
+
+# ------------------------------------------------------------------ access: own keys or promo credits
+class RedeemReq(BaseModel):
+    code: str
+
+
+@app.get("/api/access")
+def access_status(request: Request):
+    return access.status(request.headers)
+
+
+@app.post("/api/promo/redeem")
+def redeem(req: RedeemReq, request: Request):
+    ip = request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
+    try:
+        return access.redeem(req.code, ip)
+    except access.AccessError as e:
+        raise HTTPException(e.status, str(e)) from None

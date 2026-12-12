@@ -75,6 +75,17 @@ class ExtractedReviews(BaseModel):
     reviews: list[ExtractedReview]
 
 
+class ExtractedMenuItem(BaseModel):
+    name: str
+    price_pkr: Optional[int] = Field(default=None, description="Price in PKR as a whole number, or null if the page shows none")
+    category: str = ""
+    is_deal: bool = Field(default=False, description="True for deals, combos, bundles and promotions")
+
+
+class ExtractedMenu(BaseModel):
+    items: list[ExtractedMenuItem]
+
+
 class CompetitorPick(BaseModel):
     name: str
     reason: str = Field(description="One line: why this is a direct rival (cuisine, area, price band, rating)")

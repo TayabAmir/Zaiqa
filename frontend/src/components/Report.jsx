@@ -3,9 +3,9 @@ import {
   ArrowRight, Check, ChefHat, Copy, Flame, HandCoins, Lightbulb, ListOrdered, MessageSquareReply, MessagesSquare,
   Package, Swords, ThumbsDown, ThumbsUp, Truck, UserRound,
 } from 'lucide-react'
-import { Card, Chip, input, rs as money } from './ui'
+import { Card, Chip, SourcesStrip, input, rs as money } from './ui'
 
-const PLAT = { foodpanda: 'Foodpanda', google_maps: 'Google Maps', tripadvisor: 'TripAdvisor', blog: 'Web', website: 'Website', web: 'Web', reddit: 'Reddit' }
+const PLAT = { foodpanda: 'Foodpanda', google_maps: 'Google Maps', tripadvisor: 'TripAdvisor', blog: 'Web', website: 'Official website', menu_site: 'Menu site', web: 'Web', reddit: 'Reddit' }
 const TYPE = {
   kitchen: { label: 'Kitchen', icon: ChefHat, bar: 'bg-orange-500', text: 'text-orange-700', soft: 'bg-orange-50 border-orange-200' },
   delivery: { label: 'Delivery', icon: Truck, bar: 'bg-sky-600', text: 'text-sky-700', soft: 'bg-sky-50 border-sky-200' },
@@ -49,7 +49,7 @@ export default function Report({ report: r, onAsk, asking }) {
             <div key={s.platform}>
               <dt className="text-stone-400 text-xs">{PLAT[s.platform] || s.platform}</dt>
               <dd className="text-2xl font-semibold mt-0.5">{s.rating ? <><span className="text-turmeric" aria-hidden="true">★</span> {s.rating}</> : '—'}</dd>
-              <dd className="text-stone-400 text-xs">{s.reviews_collected} reviews read</dd>
+              <dd className="text-stone-400 text-xs">{s.reviews_collected ? `${s.reviews_collected} reviews read` : s.rating ? 'rating only' : s.menu_items ? `${s.menu_items} menu items` : 'nothing usable'}</dd>
             </div>
           ))}
           <div>
@@ -59,6 +59,12 @@ export default function Report({ report: r, onAsk, asking }) {
           </div>
         </dl>
       </section>
+
+      {r.limited && (
+        <div role="status" className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm">
+          <b>No diagnosis or fixes:</b> they need at least 3 written reviews, and we didn't want to guess. Everything below is what we actually found.
+        </div>
+      )}
 
       {/* focused: item card + ranked reasons */}
       {focused && (
@@ -128,7 +134,7 @@ export default function Report({ report: r, onAsk, asking }) {
               })}
             </div>
           </>
-        ) : <p className="text-sm text-muted">No negative reviews found in the collected data.</p>}
+        ) : <p className="text-sm text-muted">{stats.total_insights ? 'No negative reviews found in the collected data.' : 'No written reviews were read, so there is nothing to split yet.'}</p>}
       </Card>
 
       {/* dish heatmap */}
@@ -148,11 +154,12 @@ export default function Report({ report: r, onAsk, asking }) {
       {/* competitors */}
       {r.competitors?.length > 0 && (
         <Card title="You vs rivals" icon={Swords} sub={r.competitor_gaps?.summary}>
+          <p className="text-xs text-muted mb-2">“–” means we couldn't read it, not that it's zero.</p>
           <div className="overflow-x-auto -mx-2">
             <table className="w-full text-sm min-w-[560px]">
               <thead className="text-xs text-muted text-left">
                 <tr className="border-b border-line">
-                  <th scope="col" className="px-2 py-2 font-semibold">Restaurant</th><th scope="col" className="px-2 font-semibold">Foodpanda ★</th>
+                  <th scope="col" className="px-2 py-2 font-semibold">Restaurant</th><th scope="col" className="px-2 font-semibold">Rating ★</th>
                   <th scope="col" className="px-2 font-semibold">Menu items</th><th scope="col" className="px-2 font-semibold">Median price</th>
                   <th scope="col" className="px-2 font-semibold">Median burger</th><th scope="col" className="px-2 font-semibold">Deals</th>
                   {focused && <th scope="col" className="px-2 font-semibold">Same item</th>}
@@ -161,11 +168,12 @@ export default function Report({ report: r, onAsk, asking }) {
               <tbody>
                 {[{ ...r.brand_profile, you: true }, ...r.competitors].map((c) => (
                   <tr key={c.name} className={`border-b border-line/60 ${c.you ? 'bg-saffron-soft font-semibold' : ''}`}>
-                    <th scope="row" className="px-2 py-3 text-left font-semibold">{c.name}{c.you && <span className="ml-1.5 text-xs text-saffron">you</span>}</th>
+                    <th scope="row" className="px-2 py-3 text-left font-semibold">{c.name}{c.you && <span className="ml-1.5 text-xs text-saffron">you</span>}
+                      {c.you && c.menu_source?.includes('menu_site') && !c.menu_source.includes('foodpanda') && <span className="block text-xs font-normal text-muted">menu from a third-party menu site</span>}</th>
                     <td className="px-2">{c.rating ?? '–'} <span className="text-muted text-xs font-normal">{c.review_count}</span></td>
-                    <td className="px-2">{c.menu_items || '–'}</td>
+                    <td className="px-2">{c.menu_items ?? '–'}</td>
                     <td className="px-2">{rs(c.median_price)}</td><td className="px-2">{rs(c.median_burger_price)}</td>
-                    <td className="px-2">{c.deals}</td>
+                    <td className="px-2">{c.deals ?? '–'}</td>
                     {focused && <td className="px-2 text-xs">{c.focus_item ? <>{c.focus_item.name}<br /><b>{rs(c.focus_item.price_pkr)}</b>{c.focus_item.in_deal ? ' · in deal' : ''} · #{c.focus_item.position}</> : '–'}</td>}
                   </tr>
                 ))}
@@ -187,7 +195,7 @@ export default function Report({ report: r, onAsk, asking }) {
       )}
 
       {/* fixes */}
-      <section>
+      {r.fixes?.length > 0 && <section>
         <h3 className="font-display text-2xl font-bold mb-3 flex items-center gap-2"><Lightbulb className="size-6 text-saffron" aria-hidden="true" />{focused ? 'Fixes for this' : 'Your top 3 fixes'}</h3>
         <ol className="grid md:grid-cols-3 gap-4">
           {r.fixes?.slice(0, 3).map((f, i) => (
@@ -205,7 +213,7 @@ export default function Report({ report: r, onAsk, asking }) {
             </li>
           ))}
         </ol>
-      </section>
+      </section>}
 
       {/* replies */}
       {r.draft_replies?.length > 0 && (
@@ -213,6 +221,8 @@ export default function Report({ report: r, onAsk, asking }) {
           <div className="space-y-4">{r.draft_replies.map((d, i) => <Reply key={i} d={d} />)}</div>
         </Card>
       )}
+
+      <SourcesStrip read={(r.scorecard || []).map((s) => `${PLAT[s.platform] || s.platform} (${s.reviews_collected ? `${s.reviews_collected} reviews` : 'rating only'})`)} />
 
       {/* follow-up */}
       <section className="rounded-2xl border-2 border-dashed border-saffron/50 bg-saffron-soft p-5 sm:p-6">

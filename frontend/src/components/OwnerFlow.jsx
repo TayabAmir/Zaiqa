@@ -6,11 +6,11 @@ import ActivityFeed from './ActivityFeed'
 import Report from './Report'
 import Header from './Header'
 import { BarChart3, Check, Crosshair, Loader2, X } from 'lucide-react'
-import { ErrorBox, Spinner } from './ui'
+import { ErrorBox, RunError, Spinner } from './ui'
 
 const STEPS = ['Brand', 'Sources', 'Rivals', 'Report']
 
-export default function OwnerFlow({ initial, onHome }) {
+export default function OwnerFlow({ initial, onHome, onKeys, status, onUsed }) {
   const [runId, setRunId] = useState(null)
   const [run, setRun] = useState(null)
   const [reports, setReports] = useState([]) // [{id, report}]
@@ -41,7 +41,7 @@ export default function OwnerFlow({ initial, onHome }) {
         if (r.status === 'error') return
         setTimeout(tick, r.status === 'waiting' ? 2500 : 1200)
       } catch (e) {
-        if (!stop) setError(String(e.message || e))
+        if (!stop) setError(e)
       }
     }
     tick()
@@ -52,9 +52,10 @@ export default function OwnerFlow({ initial, onHome }) {
     setError(null); setBusy(true); setReports([]); setRun(null)
     try {
       const { id } = await api.start(brand, city, links)
+      onUsed?.()
       rootRun.current = id
       setRunId(id)
-    } catch (e) { setError(String(e.message || e)) } finally { setBusy(false) }
+    } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
   const resume = async (payload) => {
@@ -63,17 +64,18 @@ export default function OwnerFlow({ initial, onHome }) {
       await api.resume(runId, payload)
       setRun((r) => ({ ...r, status: 'running', pending: null }))
       setPollKey((k) => k + 1) // restart polling
-    } catch (e) { setError(String(e.message || e)) } finally { setBusy(false) }
+    } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
   const ask = async (question) => {
     setBusy(true)
     try {
       const { id } = await api.followup(rootRun.current, question)
+      onUsed?.()
       window.scrollTo({ top: 0, behavior: 'smooth' })
       setRun(null)
       setRunId(id)
-    } catch (e) { setError(String(e.message || e)) } finally { setBusy(false) }
+    } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
   const reset = onHome
@@ -95,7 +97,7 @@ export default function OwnerFlow({ initial, onHome }) {
 
   return (
     <div className="min-h-screen">
-      <Header onHome={onHome} label="for restaurant owners">
+      <Header onHome={onHome} label="for restaurant owners" onKeys={onKeys} status={status}>
         <ol className="flex items-center gap-1 text-sm" aria-label="Progress">
           {STEPS.map((st, i) => (
             <li key={st} aria-current={i === step ? 'step' : undefined}
@@ -111,11 +113,9 @@ export default function OwnerFlow({ initial, onHome }) {
       </Header>
 
       {error && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-4">
-          <div role="alert" className="rounded-xl bg-chili-soft border border-red-200 text-chili text-sm pl-4 pr-1 flex items-center justify-between gap-3">
-            <span className="py-3">{error}</span>
-            <button onClick={() => setError(null)} aria-label="Dismiss error" className="grid place-items-center size-10 rounded-lg hover:bg-white"><X className="size-4" /></button>
-          </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-4 relative">
+          <RunError error={error} onKeys={onKeys} />
+          <button onClick={() => setError(null)} aria-label="Dismiss error" className="absolute right-6 sm:right-8 top-2 grid place-items-center size-10 rounded-lg text-chili hover:bg-white"><X className="size-4" /></button>
         </div>
       )}
 

@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { ArrowRight, BarChart3, Camera, Crosshair, ExternalLink, FileText, Globe, Link2, MapPin, PenLine, Sparkles, Star, Store, Users } from 'lucide-react'
-import { Primary, Stars, input } from './ui'
+import { ArrowRight, BarChart3, BookOpen, Camera, Crosshair, ExternalLink, FileText, Globe, Link2, MapPin, PenLine, Sparkles, Star, Store, Users } from 'lucide-react'
+import { NotSupported, Primary, SOCIAL, Stars, input } from './ui'
 
-const ICON = { foodpanda: Store, google_maps: MapPin, tripadvisor: Star, website: Globe, blog: FileText, instagram: Camera, facebook: Users }
-const LABEL = { foodpanda: 'Foodpanda', google_maps: 'Google Maps', tripadvisor: 'TripAdvisor', website: 'Website', blog: 'Blogs & listings', instagram: 'Instagram', facebook: 'Facebook' }
+const ICON = { foodpanda: Store, google_maps: MapPin, tripadvisor: Star, website: Globe, menu_site: BookOpen, blog: FileText, instagram: Camera, facebook: Users }
+const LABEL = { foodpanda: 'Foodpanda', google_maps: 'Google Maps', tripadvisor: 'TripAdvisor', website: 'Official website', menu_site: 'Menu pages', blog: 'Blogs & listings', instagram: 'Instagram', facebook: 'Facebook' }
 const FOCUS_IDEAS = ["Why isn't my zinger burger selling?", 'Delivery time complaints', 'How is the DHA branch doing?', 'Is my family deal worth it?']
 
 export default function ConfirmSources({ brand, sources, onConfirm, busy }) {
@@ -14,7 +14,9 @@ export default function ConfirmSources({ brand, sources, onConfirm, busy }) {
   const [compMode, setCompMode] = useState('ai')
   const [comps, setComps] = useState('')
 
-  const groups = sources.reduce((acc, s) => ((acc[s.platform] ||= []).push(s), acc), {})
+  const isSocial = (s) => ['instagram', 'facebook', 'tiktok'].includes(s.platform)
+  const groups = sources.filter((s) => !isSocial(s)).reduce((acc, s) => ((acc[s.platform] ||= []).push(s), acc), {})
+  const found = Object.fromEntries(sources.filter(isSocial).map((s) => [s.platform, s.url]))
   const toggle = (id) => setSel((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
   const setGroup = (items, on) => setSel((p) => { const n = new Set(p); items.forEach((s) => s.supported && (on ? n.add(s.id) : n.delete(s.id))); return n })
 
@@ -76,6 +78,13 @@ export default function ConfirmSources({ brand, sources, onConfirm, busy }) {
             </fieldset>
           )
         })}
+        <fieldset className="p-4 sm:p-5">
+          <legend className="font-semibold">Social media</legend>
+          <p className="text-sm text-muted mt-1 mb-3">These need a login, so Zaiqa can't read them yet. We still use public post previews as low-confidence social buzz.</p>
+          <div className="grid sm:grid-cols-3 gap-2">
+            {SOCIAL.map(([k, label, Icon]) => <NotSupported key={k} label={label} icon={Icon} url={found[k]} />)}
+          </div>
+        </fieldset>
         <div className="p-4 sm:p-5">
           <label htmlFor="extra" className="text-sm font-semibold">Missing a page?</label>
           <input id="extra" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="Paste its URL here" className={`mt-1.5 ${input} text-sm`} />

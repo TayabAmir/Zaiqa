@@ -6,9 +6,9 @@ import {
 import { api } from '../api'
 import Header from './Header'
 import ActivityFeed from './ActivityFeed'
-import { Card, Chip, ErrorBox, Spinner, Stars, rs } from './ui'
+import { Card, Chip, ErrorBox, RunError, SourcesStrip, Spinner, Stars, rs } from './ui'
 
-export default function CustomerFlow({ query, city, onHome, onAsk, onOwn }) {
+export default function CustomerFlow({ query, city, onHome, onAsk, onOwn, onKeys, status, onUsed }) {
   const [run, setRun] = useState(null)
   const [error, setError] = useState(null)
   const [q, setQ] = useState(query)
@@ -22,18 +22,18 @@ export default function CustomerFlow({ query, city, onHome, onAsk, onOwn }) {
         if (stop) return
         setRun(r)
         if (r.status === 'running') setTimeout(() => poll(id), 1000)
-      } catch (e) { if (!stop) setError(String(e.message || e)) }
+      } catch (e) { if (!stop) setError(e) }
     }
     asked.current ||= api.ask(query, city)
-    asked.current.then(({ id }) => poll(id)).catch((e) => setError(String(e.message || e)))
+    asked.current.then(({ id }) => { onUsed?.(); poll(id) }).catch((e) => setError(e))
     return () => { stop = true }
-  }, [query, city])
+  }, [query, city]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const a = run?.status === 'done' ? run.report : null
 
   return (
     <div className="min-h-screen">
-      <Header onHome={onHome}>
+      <Header onHome={onHome} onKeys={onKeys} status={status}>
         <form onSubmit={(e) => { e.preventDefault(); q.trim() && q.trim() !== query && onAsk(q.trim()) }}
           className="flex-1 max-w-xl flex items-center gap-1 rounded-full border border-line bg-white pl-3 pr-1 focus-within:border-saffron transition-colors">
           <Search className="size-4 text-muted shrink-0" aria-hidden="true" />
@@ -45,7 +45,8 @@ export default function CustomerFlow({ query, city, onHome, onAsk, onOwn }) {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
         <section className="min-w-0">
-          {(error || run?.status === 'error') && <ErrorBox detail={error || run.error} />}
+          {error && <RunError error={error} onKeys={onKeys} />}
+          {!error && run?.status === 'error' && <ErrorBox detail={run.error} />}
           {!a && !error && run?.status !== 'error' && <Spinner title={`“${query}”`} msg={run?.logs?.at(-1)?.msg || 'Thinking…'} />}
           {a?.type === 'find' && <FindAnswer a={a} onAsk={onAsk} />}
           {a?.type === 'lookup' && <LookupAnswer a={a} onOwn={onOwn} onAsk={onAsk} />}
@@ -137,6 +138,7 @@ function FindAnswer({ a, onAsk }) {
           </div>
         </Card>
       )}
+      <SourcesStrip read={['Foodpanda', ...(a.web_mentions?.length ? ['food guides'] : []), 'Reddit and YouTube previews']} />
     </div>
   )
 }
@@ -168,6 +170,14 @@ function Social({ s }) {
   )
 }
 
+const PLAT_NAME = { foodpanda: 'Foodpanda', google_maps: 'Google Maps', tripadvisor: 'TripAdvisor', blog: 'web', reddit: 'Reddit', website: 'website' }
+// "Foodpanda (88 reviews) · Google Maps (rating only)": merges repeated platforms
+const readList = (a) => {
+  const m = {}
+  for (const x of a.sources_read || []) m[x.platform] = (m[x.platform] || 0) + x.reviews
+  return Object.entries(m).map(([k, n]) => `${PLAT_NAME[k] || k} (${n ? `${n} reviews` : 'rating only'})`)
+}
+
 const platName = (r) => r.platform === 'foodpanda' ? `Foodpanda · ${r.branch}` : r.platform === 'google_maps' ? 'Google Maps' : r.platform
 
 function Ratings({ a }) {
@@ -193,7 +203,7 @@ function AreaNote({ text }) {
 }
 
 function LookupAnswer({ a, onOwn, onAsk }) {
-  if (!a.found) return <div className="space-y-5"><Card>{a.note}</Card><Social s={a.social} /></div>
+  if (!a.found) return <div className="space-y-5"><Card>{a.note}</Card><Social s={a.social} /><SourcesStrip /></div>
 
   if (a.limited) return (
     <div className="space-y-5">
@@ -219,7 +229,7 @@ function LookupAnswer({ a, onOwn, onAsk }) {
         </Card>
       )}
       <Social s={a.social} />
-      {a.sources_read?.length > 0 && <p className="text-xs text-muted">Checked: {a.sources_read.map((x) => `${x.platform} (${x.reviews} reviews)`).join(' · ')}</p>}
+      <SourcesStrip read={readList(a)} />
     </div>
   )
 
@@ -290,6 +300,7 @@ function LookupAnswer({ a, onOwn, onAsk }) {
           <span><span className="block text-sm text-saffron font-semibold">Own {a.brand}?</span><span className="font-semibold">See why customers leave, and how to fix it</span></span>
         </button>
       </div>
+      <SourcesStrip read={readList(a)} />
     </div>
   )
 }
