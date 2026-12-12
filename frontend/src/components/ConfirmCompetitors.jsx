@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ArrowRight, Plus } from 'lucide-react'
+import { Chip, Primary, Stars, input } from './ui'
 
 export default function ConfirmCompetitors({ competitors, onConfirm, busy }) {
   const [list, setList] = useState(competitors)
@@ -18,36 +20,36 @@ export default function ConfirmCompetitors({ competitors, onConfirm, busy }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-3xl">Who are you up against?</h2>
-        <p className="text-stone-500 mt-1">These rivals sell the same food, in the same area, at a similar price. Keep the ones that matter.</p>
+        <h2 className="font-display text-3xl sm:text-4xl font-bold">Who are you up against?</h2>
+        <p className="text-muted mt-2">These rivals sell the same food, in the same area, at a similar price. Keep the ones that matter.</p>
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
         {list.map((c) => (
-          <label key={c.name} className={`rounded-xl border-2 p-4 cursor-pointer bg-white transition ${sel.has(c.name) ? 'border-ink' : 'border-stone-200 opacity-70'}`}>
+          <label key={c.name} className={`rounded-2xl border-2 p-4 sm:p-5 bg-white transition-colors ${sel.has(c.name) ? 'border-ink' : 'border-line hover:border-stone-400'}`}>
             <div className="flex items-start justify-between gap-3">
-              <div className="font-medium">{c.name}</div>
-              <input type="checkbox" className="accent-[#e8890c] mt-1" checked={sel.has(c.name)} onChange={() => toggle(c.name)} />
+              <div className="font-semibold text-lg">{c.name}</div>
+              <input type="checkbox" className="accent-[#c2410c] size-5 mt-1 shrink-0" checked={sel.has(c.name)} onChange={() => toggle(c.name)} />
             </div>
-            <div className="flex gap-2 mt-1 text-xs">
-              {c.rating && <span className="text-amber-600">★ {c.rating}</span>}
-              {c.reviews && <span className="text-stone-400">{c.reviews} reviews</span>}
-              {c.price_range && <span className="text-stone-400">· {c.price_range}</span>}
-              <span className={`ml-auto px-1.5 rounded ${c.source === 'user' ? 'bg-sky-50 text-sky-700' : 'bg-saffron-soft text-amber-800'}`}>
-                {c.source === 'user' ? 'you' : 'AI pick'}</span>
+            <div className="flex flex-wrap items-center gap-2 mt-1 text-sm">
+              <Stars rating={c.rating} />
+              {c.reviews && <span className="text-muted">{c.reviews} reviews</span>}
+              {c.price_range && <span className="text-muted">· {c.price_range}</span>}
+              <span className="ml-auto">{c.source === 'user' ? <Chip tone="sky">Added by you</Chip> : <Chip tone="saffron">AI pick</Chip>}</span>
             </div>
-            <p className="text-sm text-stone-600 mt-2">{c.reason}</p>
+            <p className="text-sm text-muted mt-2">{c.reason}</p>
           </label>
         ))}
       </div>
       <form onSubmit={add} className="flex gap-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Add another rival by name"
-          className="flex-1 rounded-lg border border-stone-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-saffron/50" />
-        <button className="px-4 rounded-lg border border-stone-300 text-sm hover:border-stone-500">Add</button>
+        <label htmlFor="rival" className="sr-only">Add another rival by name</label>
+        <input id="rival" value={name} onChange={(e) => setName(e.target.value)} placeholder="Add another rival by name" className={`${input} text-sm flex-1`} />
+        <button className="inline-flex items-center gap-1.5 px-4 min-h-12 rounded-xl border border-line bg-white text-sm font-semibold hover:border-ink transition-colors">
+          <Plus className="size-4" aria-hidden="true" />Add
+        </button>
       </form>
-      <button onClick={() => onConfirm({ competitors: list.filter((c) => sel.has(c.name)).map((c) => c.name) })} disabled={busy}
-        className="w-full rounded-xl bg-ink text-white py-3.5 font-medium hover:bg-stone-800 disabled:opacity-40">
-        {sel.size ? `Compare with ${sel.size} rival${sel.size === 1 ? '' : 's'} →` : 'Skip comparison →'}
-      </button>
+      <Primary onClick={() => onConfirm({ competitors: list.filter((c) => sel.has(c.name)).map((c) => c.name) })} disabled={busy} className="w-full">
+        {sel.size ? `Compare with ${sel.size} rival${sel.size === 1 ? '' : 's'}` : 'Skip comparison'} <ArrowRight className="size-4" aria-hidden="true" />
+      </Primary>
     </div>
   )
 }

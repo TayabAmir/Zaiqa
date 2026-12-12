@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zaiqa architecture brief</title>
+<meta name="claude:search" content="A one-page technical brief on Zaiqa, a restaurant review agent built on Olostep web data and Gemini. It shows a high-level pipeline diagram of the owner and customer flows, from input through Olostep data collection and Gemini analysis to the report, then lists the current open issues by severity with impact and suggested fixes. Similar to an engineering design review or system status note.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#e9edf2);--mute:light-dark(#5b6470,#9aa4b1);--line:light-dark(#e3e6ea,#262c35);--card:light-dark(#f6f7f9,#151a21);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 14px;letter-spacing:-.01em}
+h2{font-weight:800;font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 8px}
+p{max-width:70ch;margin:0 0 12px}
+.lede{font-size:18px;color:var(--ink)}
+.mute{color:var(--mute)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0;border-top:3px solid var(--ink);margin-top:26px}
+.fig{padding:14px 16px 4px 0;border-bottom:1px solid var(--line)}
+.fig b{display:block;font-size:30px;font-weight:800;line-height:1.1}
+.fig span{font-size:14px;color:var(--mute)}
+figure{margin:0}
+.dia{overflow-x:auto;border-top:6px solid var(--blue);padding-top:18px}
+.dia svg{display:block;width:100%;min-width:700px;height:auto;color:var(--ink)}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:90ch}
+.sev{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:22px}
+.grp{border-left:8px solid var(--c);padding-left:18px}
+.grp h3{font-size:20px;font-weight:800;margin:0 0 10px}
+.issue{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:6px 22px;padding:12px 0;border-top:1px solid var(--line)}
+.issue h4{margin:0;font-size:17px;font-weight:600;line-height:1.3}
+.issue div{font-size:15px}
+.issue i{font-style:normal;display:block;font-size:13px;color:var(--mute);margin-bottom:2px}
+@media(max-width:760px){.issue{grid-template-columns:minmax(0,1fr)}}
+.todo{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.todo span{border:2px solid var(--ink);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
+footer{font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+  <h1>Zaiqa works end to end; speed, Gemini reliability and thin review data are the open risks</h1>
+  <p class="lede">The owner report and the customer search both run in Docker on live Olostep and Gemini data, and replay offline from cache. Before the demo, the things most likely to hurt are slow cold runs, Gemini stalls and 503s, and how few reviews each source actually exposes.</p>
+  <div class="figs">
+    <div class="fig"><b>~2 min</b><span>owner Overall report, cold cache</span></div>
+    <div class="fig"><b>40–140 s</b><span>customer Find query, cold cache</span></div>
+    <div class="fig"><b>20–30</b><span>reviews Foodpanda shows per branch</span></div>
+    <div class="fig"><b>9 s</b><span>full demo replayed offline from cache</span></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>The pipeline</h2>
+  <figure>
+    <div class="dia">
+    <svg viewBox="0 0 1000 470" role="img" aria-label="Two pipelines. Owner: brand and city, find pages with Olostep Search, user confirms, collect reviews with Olostep, analyze with Gemini, pick rivals, user confirms rivals, compare, report; follow-up questions loop back to analysis. Customer: question, understand intent, then either find places or look up one brand, a grounding check, and the answer. Every response is cached for offline replay.">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+      <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0a5cff"/></marker></defs>
+      <g fill="currentColor" font-family="Figtree,system-ui,sans-serif">
+      <text x="10" y="32" font-weight="800" font-size="16" fill="#00a05a">Owner: “How is my brand doing?”</text>
+      <rect x="10" y="52" width="96" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <text x="58.0" y="85" text-anchor="middle" font-weight="800" font-size="13.5">Brand + city</text>
+      <text x="58.0" y="132" text-anchor="middle" font-size="12" fill-opacity=".7">you type</text>
+      <rect x="118" y="52" width="96" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <text x="166.0" y="85" text-anchor="middle" font-weight="800" font-size="13.5">Find pages</text>
+      <text x="166.0" y="132" text-anchor="middle" font-size="12" fill-opacity=".7">Olostep Search</text>
+      <line x1="107" y1="80" x2="116" y2="80" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="226" y="52" width="96" height="56" rx="10" fill="none" stroke="#00a05a" stroke-width="2.6"/>
+      <text x="274.0" y="85" text-anchor="middle" font-weight="800" font-size="13.5">Is this you?</text>
+      <text x="274.0" y="132" text-anchor="middle" font-size="12" fill="#00a05a" font-weight="600">you confirm</text>
+      <line x1="215" y1="80" x2="224" y2="80" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="334" y="52" width="96" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <text x="382.0" y="85" text-anchor="middle" font-weight="800" font-size="13.5">Collect</text>
+      <text x="382.0" y="132" text-anchor="middle" font-size="12" fill-opacity=".7">Olostep Scrape</text>
+      <line x1="323" y1="80" x2="332" y2="80" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="442" y="52" width="96" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <text x="490.0" y="85" text-anchor="middle" font-weight="800" font-size="13.5">Analyze</text>
+      <text x="490.0" y="132" text-anchor="middle" font-size="12" fill-opacity=".7">Gemini</text>
+      <line x1="431" y1="80" x2="440" y2="80" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="550" y="52" width="96" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <text x="598.0" y="85" text-anchor="middle" font-weight="800" font-size="13.5">Pick rivals</text>
+      <text x="598.0" y="132" text-anchor="middle" font-size="12" fill-opacity=".7">Gemini</text>
+      <line x1="539" y1="80" x2="548" y2="80" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="658" y="52" width="96" height="56" rx="10" fill="none" stroke="#00a05a" stroke-width="2.6"/>
+      <text x="706.0" y="85" text-anchor="middle" font-weight="800" font-size="13.5">Rivals OK?</text>
+      <text x="706.0" y="132" text-anchor="middle" font-size="12" fill="#00a05a" font-weight="600">you confirm</text>
+      <line x1="647" y1="80" x2="656" y2="80" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="766" y="52" width="96" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <text x="814.0" y="85" text-anchor="middle" font-weight="800" font-size="13.5">Compare</text>
+      <text x="814.0" y="132" text-anchor="middle" font-size="12" fill-opacity=".7">Olostep Batch</text>
+      <line x1="755" y1="80" x2="764" y2="80" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <rect x="874" y="52" width="96" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <text x="922.0" y="85" text-anchor="middle" font-weight="800" font-size="13.5">Report</text>
+      <text x="922.0" y="132" text-anchor="middle" font-size="12" fill-opacity=".7">Gemini</text>
+      <line x1="863" y1="80" x2="872" y2="80" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M922.0 142 C922.0 172 490.0 172 490.0 144" fill="none" stroke="#0a5cff" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arb)"/>
+      <text x="706.0" y="186" text-anchor="middle" font-size="12.5" fill="#0a5cff" font-weight="600">follow-up “why isn’t my zinger selling?” reuses insights, no re-scrape</text>
+
+      <text x="10" y="232" font-weight="800" font-size="16" fill="#0a5cff">Customer: “Best karahi in Lahore” or “How is Masala Wala?”</text>
+      <g fill="none" stroke="currentColor" stroke-width="1.6">
+        <rect x="10" y="276" width="110" height="56" rx="10"/>
+        <rect x="150" y="276" width="120" height="56" rx="10"/>
+        <rect x="310" y="248" width="300" height="50" rx="10"/>
+        <rect x="310" y="312" width="300" height="50" rx="10"/>
+        <rect x="650" y="276" width="160" height="56" rx="10" stroke="#e6261f" stroke-width="2.6"/>
+        <rect x="840" y="276" width="150" height="56" rx="10"/>
+        <line x1="120" y1="304" x2="148" y2="304" marker-end="url(#ar)"/>
+        <path d="M270 304 C290 304 290 273 308 273" marker-end="url(#ar)"/>
+        <path d="M270 304 C290 304 290 337 308 337" marker-end="url(#ar)"/>
+        <path d="M610 273 C630 273 630 304 648 304" marker-end="url(#ar)"/>
+        <path d="M610 337 C630 337 630 304 648 304" marker-end="url(#ar)"/>
+        <line x1="810" y1="304" x2="838" y2="304" marker-end="url(#ar)"/>
+      </g>
+      <text x="65" y="309" text-anchor="middle" font-weight="800" font-size="13.5">Question</text>
+      <text x="210" y="309" text-anchor="middle" font-weight="800" font-size="13.5">Understand</text>
+      <text x="210" y="356" text-anchor="middle" font-size="12" fill-opacity=".7">Gemini, rule fallback</text>
+      <text x="324" y="270" font-weight="800" font-size="13.5">Find places</text>
+      <text x="324" y="288" font-size="12" fill-opacity=".75">Foodpanda + food guides + social, ranked in code</text>
+      <text x="324" y="334" font-weight="800" font-size="13.5">Look up one brand</text>
+      <text x="324" y="352" font-size="12" fill-opacity=".75">branch in area, Maps, review sites, Reddit</text>
+      <text x="730" y="309" text-anchor="middle" font-weight="800" font-size="13.5">Grounding check</text>
+      <text x="730" y="356" text-anchor="middle" font-size="12" fill="#e6261f" font-weight="600">under 3 reviews: no verdict</text>
+      <text x="915" y="309" text-anchor="middle" font-weight="800" font-size="13.5">Answer</text>
+      <text x="915" y="356" text-anchor="middle" font-size="12" fill-opacity=".7">cards or verdict + buzz</text>
+      <rect x="10" y="400" width="980" height="50" rx="10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <text x="500" y="430" text-anchor="middle" font-size="13.5"><tspan font-weight="800">Under both:</tspan> every Olostep and Gemini response is cached to disk, so the whole demo can replay offline</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Green steps pause for the owner to confirm; the customer pipeline never pauses. Olostep does all the web reading and Gemini all the language work; ranking and the grounding rule are plain code, so the model cannot invent a verdict.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Current issues</h2>
+  <p class="mute">Grouped by how much they could hurt the demo or a real user. Each says what happens, why it matters, and the likely fix.</p>
+  <div class="sev" id="sev"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Planned but not built</h2>
+  <div class="todo">
+    <span>Weekly update via Olostep Schedules</span>
+    <span>Bad-review alert via Olostep Monitors</span>
+    <span>Nightly pre-cache of popular customer queries</span>
+    <span>Compare and dish questions for customers</span>
+    <span>Automated tests and CI</span>
+  </div>
+  <p class="mute" style="margin-top:22px">State as of 12 December 2026. Timings come from test runs on Daily Deli Co, KFC, Burger Lab, Masala Wala and karahi and biryani searches in Lahore. The customer side and the latest fixes are not committed to git yet.</p>
+</div></section>
+
+<script>
+{
+  const groups = [
+    { name: 'High', c: '#e6261f', items: [
+      ['Gemini is unreliable and sometimes slow', 'gemini-2.5-flash is now served by 3.5-flash-lite and returned 503 “high demand” often. One router call hung 65 s before a retry.', 'A stall can freeze a live demo step for up to a minute.', 'Fallback models, 60 s timeout, 12 s fast path with rule-based routing are in. Next: stream partial results; demo from offline cache.'],
+      ['Cold runs are too slow for customers', 'Owner Overall takes about 2 min; a new customer Find takes 40–140 s; lookup about 45 s.', 'Customers expect an answer in under 15 s.', 'Show results as each place finishes; pre-cache popular queries nightly with Olostep Schedules.'],
+      ['Little review text per source', 'Foodpanda shows only 20–30 recent reviews per branch. Google Maps gives rating and count only. Instagram, Facebook and direct Reddit scrapes return 403 or empty pages.', 'Diagnoses rest on small numbers (often 15–60 negative mentions), and dine-in-only places can end up with almost no text.', 'Reddit is read through Search scrape_options; IG/FB only as low-confidence snippets. Add more review sites; show sample sizes next to every claim.'],
+      ['Live runs live only in memory', 'Runs and LangGraph checkpoints sit in a Python dict and MemorySaver. Only finished reports reach SQLite.', 'A backend restart loses in-progress runs and pending confirmations; it cannot run more than one process.', 'Switch to a SQLite or Postgres LangGraph checkpointer and store run status there.'],
+    ]},
+    { name: 'Medium', c: '#ffb400', items: [
+      ['Brand and branch matching is heuristic', '“Saadi Butt Karahi” still matches “Butt Karahi”. Branch names come from URL slugs, so some show as “Main” or “Kitchen”.', 'Wrong restaurant’s reviews can leak in; area matching can miss.', 'Match on Foodpanda vendor name and address, and let users confirm the branch in lookup.'],
+      ['Foodpanda parsing is regex on page markdown', 'Two page layouts are handled; the menu, reviews and nearby list are parsed by pattern.', 'Any Foodpanda markup change silently drops reviews or menus.', 'Add a parser health check per run; try an Olostep custom parser for Foodpanda.'],
+      ['Deal and price detection is rough', 'Categories with “meal” mark normal items as deals (KFC’s Zinger Burger). Median burger price is empty when names lack “burger”.', 'Competitor tables can show misleading deal counts and gaps.', 'Use the deal section headers only; let Gemini tag item type once per menu.'],
+      ['Open API with real costs', 'No login, no rate limit, CORS open to all. One customer query spends about 5–10 Olostep calls.', 'Anyone who finds the URL can burn credits.', 'Add per-IP rate limits and a daily credit cap before any public link.'],
+    ]},
+    { name: 'Low', c: '#0a5cff', items: [
+      ['Offline replay needs identical clicks', 'Cache keys are the exact request and prompt. A different rival, question or prompt change misses the cache.', 'An unrehearsed click during an offline demo fails.', 'Rehearse the exact script; show a clear “not cached” message.'],
+      ['Reviews skew positive', 'Foodpanda reviews are mostly 5-star one-liners (“amazing”, “good”).', 'Headlines can overstate small complaint counts.', 'Print counts and share of reviews beside the headline finding.'],
+      ['No tests or CI', 'Only end-to-end scripts (e2e.py, ask.py) that call live services.', 'Regressions are caught by hand.', 'Unit tests on the parsers and ranking using cached pages.'],
+    ]},
+  ];
+  const esc = (s) => s.replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  document.getElementById('sev').innerHTML = groups.map((g) => `
+    <div class="grp" style="--c:${g.c}">
+      <h3>${g.name} · ${g.items.length}</h3>
+      ${g.items.map(([t, what, why, fix]) => `
+        <div class="issue">
+          <h4>${esc(t)}</h4>
+          <div><i>What happens</i>${esc(what)}</div>
+          <div><i>Impact and fix</i>${esc(why)} ${esc(fix)}</div>
+        </div>`).join('')}
+    </div>`).join('');
+}
+</script>
+</body>
+</html>

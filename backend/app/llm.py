@@ -21,7 +21,7 @@ LLM_CACHE.mkdir(parents=True, exist_ok=True)
 _sem = asyncio.Semaphore(int(os.getenv("LLM_CONCURRENCY", "8")))
 
 
-def chat(temperature: float = 0.2, model: str | None = None) -> ChatGoogleGenerativeAI:
+def chat(temperature: float = 0.2, model: str | None = None, timeout: float | None = None) -> ChatGoogleGenerativeAI:
     kw = {}
     if os.getenv("GEMINI_THINKING_BUDGET"):  # only some models accept it; off by default
         kw["thinking_budget"] = int(os.environ["GEMINI_THINKING_BUDGET"])
@@ -30,12 +30,12 @@ def chat(temperature: float = 0.2, model: str | None = None) -> ChatGoogleGenera
         temperature=temperature,
         google_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"),
         max_retries=1,
-        timeout=float(os.getenv("LLM_TIMEOUT", "60")),
+        timeout=timeout or float(os.getenv("LLM_TIMEOUT", "60")),
         **kw,
     )
 
 
-async def structured(schema: Type[T], system: str, user: str) -> T:
+async def structured(schema: Type[T], system: str, user: str, timeout: float | None = None, fast: bool = False) -> T:
     """Call Gemini and parse into `schema`. Cached by prompt hash."""
     key = hashlib.sha256(f"{MODEL}|{schema.__name__}|{system}|{user}".encode()).hexdigest()[:24]
     path = LLM_CACHE / f"{schema.__name__}_{key}.json"
@@ -46,9 +46,11 @@ async def structured(schema: Type[T], system: str, user: str) -> T:
     async with _sem:
         last: Exception | None = None
         # primary model twice (with backoff), then each fallback model (Gemini 503 "high demand" is common)
-        for attempt, model in enumerate([MODEL, MODEL, *FALLBACKS, MODEL]):
+        # fast=True: one quick try per model (used for interactive steps that have a non-LLM fallback)
+        models = [MODEL, *FALLBACKS] if fast else [MODEL, MODEL, *FALLBACKS, MODEL]
+        for attempt, model in enumerate(models):
             try:
-                llm = chat(model=model).with_structured_output(schema)
+                llm = chat(model=model, timeout=timeout).with_structured_output(schema)
                 out = await llm.ainvoke([("system", system), ("human", user)])
                 if out is None:
                     raise ValueError("empty structured output")
@@ -56,7 +58,7 @@ async def structured(schema: Type[T], system: str, user: str) -> T:
                 return out
             except Exception as e:  # noqa: BLE001 - retry any provider hiccup
                 last = e
-                await asyncio.sleep(min(3 * (attempt + 1), 12))
+                await asyncio.sleep(0.5 if fast else min(3 * (attempt + 1), 12))
     raise RuntimeError(f"LLM failed for {schema.__name__}: {last}")
 
 

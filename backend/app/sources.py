@@ -55,10 +55,20 @@ def branch_from_slug(slug: str, brand: str) -> str:
     return rest.replace("-", " ").title() or "Main"
 
 
+GENERIC = {"the", "and", "lahore", "restaurant", "restaurants", "cafe", "co", "pk", "by"}
+
+
 def brand_match(text: str, brand: str) -> bool:
-    toks = [t for t in slugify(brand).split("-") if len(t) > 2 and t not in ("the", "and", "lahore")]
+    """Strict: every distinctive brand word must appear (2-word brands need both: 'Masala Wala' != 'Masala Lounge').
+    Brands of 4+ words may miss one. Also matches the joined form ('masalawala')."""
+    toks = [t for t in slugify(brand).split("-") if len(t) > 1 and t not in GENERIC]
+    if not toks:
+        return False
     t = slugify(text)
-    return bool(toks) and sum(tok in t for tok in toks) >= max(1, len(toks) - 1)
+    if "".join(toks) in t.replace("-", ""):
+        return True
+    need = len(toks) - 1 if len(toks) >= 4 else len(toks)
+    return sum(tok in t for tok in toks) >= need
 
 
 # ---------------------------------------------------------------- discovery
@@ -152,7 +162,7 @@ RE_NEARBY = re.compile(
 
 
 def parse_foodpanda(md: str, brand: str, branch: str | None, url: str) -> dict:
-    out: dict = {"rating": None, "review_count": None, "menu": [], "reviews": [], "nearby": [], "deals": []}
+    out: dict = {"rating": None, "review_count": None, "menu": [], "reviews": [], "nearby": [], "deals": [], "address": None}
     m = RE_RATING.search(md)
     if m:
         out["rating"], out["review_count"] = float(m.group(1)), m.group(2)
@@ -204,6 +214,9 @@ def parse_foodpanda(md: str, brand: str, branch: str | None, url: str) -> dict:
         if len(core) > 4 and core in deal_text:
             mi.in_deal = True
 
+    addr = [a for a in RE_ADDRESS.findall(md[nearby_start:]) if not re.search(r"\d{2}/\d{2}/\d{4}", a)]
+    out["address"] = addr[0].strip() if addr else None
+
     # layout B (newer reviews page): "Ratings and reviews / 4.9 / All Ratings (5000+)" + "Name / 2 weeks ago / text / Helpful"
     if out["rating"] is None:
         mb = RE_RATING_B.search(md)
@@ -232,10 +245,22 @@ def parse_foodpanda(md: str, brand: str, branch: str | None, url: str) -> dict:
 
 
 # ---------------------------------------------------------------- collectors
+def is_foodpanda_dead(md: str) -> bool:
+    head = md[:600]
+    return "Food delivery in" in head and "from the best restaurants" in head and not RE_RATING.search(md) and not RE_RATING_B.search(md)
+
+
+RE_ADDRESS = re.compile(r"\n\n([^\n]{8,140}(?:Lahore|Karachi|Islamabad|Rawalpindi)[^\n]{0,40})\n\n")
+
+
 async def scrape_foodpanda(url: str, brand: str, branch: str | None = None) -> dict:
     """Scrape a Foodpanda reviews page; if this layout has no menu, also read the menu page."""
     res = await olostep.scrape(url, formats=["markdown"], wait_ms=3000)
-    data = parse_foodpanda(res.get("markdown_content") or "", brand, branch, url)
+    md = res.get("markdown_content") or ""
+    if is_foodpanda_dead(md):  # closed/unlisted vendor: Foodpanda redirects to its city homepage
+        return {"rating": None, "review_count": None, "menu": [], "reviews": [], "nearby": [], "deals": [],
+                "address": None, "unavailable": True}
+    data = parse_foodpanda(md, brand, branch, url)
     if not data["menu"] and url.endswith("/reviews"):
         try:
             menu_res = await olostep.scrape(url[: -len("/reviews")], formats=["markdown"], wait_ms=3000)
@@ -275,26 +300,34 @@ REVIEW_SCHEMA = {"type": "object", "properties": {"reviews": {"type": "array", "
     "author": {"type": "string"}, "date": {"type": "string"}, "rating": {"type": "number"}, "text": {"type": "string"}}}}}}
 
 
+async def extract_reviews_md(md: str, brand: str, url: str) -> list[dict]:
+    """Gemini: pull opinions about ONE named restaurant out of any page's markdown (blog, listing, Reddit thread)."""
+    md = (md or "")[:60000]
+    if not md:
+        return []
+    out = await structured(
+        ExtractedReviews,
+        "Extract customer reviews/opinions about the NAMED restaurant only from this page. Keep the original wording "
+        "(English, Urdu or Roman Urdu). For blogs, treat the author's opinions on its dishes as reviews (one per point). "
+        "For Reddit/forum threads, each comment that gives an opinion on THIS restaurant is one review; skip comments about "
+        "other places. Menu listings, prices, addresses and ads are NOT reviews. Return an empty list if there are none.",
+        f"Restaurant: {brand}\nURL: {url}\n\n{md}",
+    )
+    return [r.model_dump() for r in out.reviews]
+
+
 async def collect_generic(src: Source, brand: str) -> dict:
     """TripAdvisor / blogs / website: Olostep llm_extract first, Gemini over the markdown as fallback."""
     reviews_raw: list[dict] = []
-    try:
-        ex = await olostep.extract(src.url, REVIEW_SCHEMA, wait_ms=3000)
-        reviews_raw = [r for r in ex.get("reviews") or [] if r.get("text")]
-    except OlostepError:
-        pass
+    if src.platform in ("tripadvisor", "website"):  # single-restaurant pages only; multi-place pages need the name filter below
+        try:
+            ex = await olostep.extract(src.url, REVIEW_SCHEMA, wait_ms=3000)
+            reviews_raw = [r for r in ex.get("reviews") or [] if r.get("text")]
+        except OlostepError:
+            pass
     if not reviews_raw:
         res = await olostep.scrape(src.url, formats=["markdown"], wait_ms=3000)
-        md = (res.get("markdown_content") or "")[:60000]
-        if md:
-            out = await structured(
-                ExtractedReviews,
-                "Extract customer reviews/opinions about the named restaurant from this page. Keep the original wording "
-                "(English, Urdu or Roman Urdu). For blogs, treat the author's opinions on dishes as reviews (one per dish/point). "
-                "Ignore navigation, ads and other restaurants. Return an empty list if there are none.",
-                f"Restaurant: {brand}\nURL: {src.url}\n\n{md}",
-            )
-            reviews_raw = [r.model_dump() for r in out.reviews]
+        reviews_raw = await extract_reviews_md(res.get("markdown_content") or "", brand, src.url)
     reviews = [
         Review(id=sid(src.url, r.get("text", "")[:80], str(i)), platform=src.platform, source_url=src.url,
                date=r.get("date"), rating=r.get("rating"), text=r["text"], author=r.get("author"))
