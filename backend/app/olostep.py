@@ -88,10 +88,16 @@ class Olostep:
         return data
 
     # ---- Search -------------------------------------------------------
-    async def search(self, query: str, limit: int = 10, include_domains: list[str] | None = None) -> list[dict]:
+    async def search(self, query: str, limit: int = 10, include_domains: list[str] | None = None,
+                     exclude_domains: list[str] | None = None, scrape: bool = False, scrape_timeout: int = 20) -> list[dict]:
+        """scrape=True embeds each link's markdown_content in one round-trip (scrape_options)."""
         payload: dict[str, Any] = {"query": query, "limit": max(1, min(limit, 25))}
         if include_domains:
             payload["include_domains"] = include_domains
+        if exclude_domains:
+            payload["exclude_domains"] = exclude_domains
+        if scrape:
+            payload["scrape_options"] = {"formats": ["markdown"], "timeout": scrape_timeout}
         data = await self._post("search", "/searches", payload)
         return (data.get("result") or {}).get("links") or []
 

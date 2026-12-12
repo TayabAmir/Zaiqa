@@ -19,6 +19,15 @@ Olostep docs: https://docs.olostep.com (machine-readable index: https://docs.olo
    - In focused mode, compare the same item ("Their zinger is Rs 150 cheaper and sits in a family deal").
 4. **After the first report** (stretch): weekly update via Olostep Schedules, a bad-review alert with a draft reply via Olostep Monitors, and follow-up questions that start a new focused run.
 
+## B2C (customer) side, merged into the same app
+- Home page has two tabs: **Find food** (customers) and **For restaurant owners**. No login.
+- `POST /api/ask {query}` runs the customer graph in `backend/app/consumer.py`: `route` → `find` | `lookup`. There are no human pauses.
+- Find: candidates come from Olostep Search with `include_domains=foodpanda.pk` (Google Maps search returns only the top-ranked place). Food guides come from one Search call with `scrape_options`. Ranking is computed in Python from evidence, never the LLM's opinion alone.
+- Lookup: reuses `discover` + `collect_source` + `analyze_reviews`. Reads up to 4 Foodpanda branches (the one in the named area first; if there's none, it says so), the Maps place, up to 3 review/listing sites and up to 3 Reddit threads.
+- **Grounding rule:** fewer than 3 written reviews → no generated verdict. Show only ratings, the actual quotes word for word, and social buzz. The verdict prompt must back every "loved" or complaint with a given quote.
+- **Social buzz:** Olostep Search restricted to instagram/facebook/tiktok/reddit/youtube. Instagram/Facebook give only preview snippets (direct scraping returns 403 or an empty page), labelled low confidence. Reddit threads are read in full via Search `scrape_options` (direct `/scrapes` on reddit returns 403), and only comments about the named restaurant are kept.
+- `brand_match` is strict: every distinctive word must match ("Masala Wala" ≠ "Masala Lounge"). Closed Foodpanda vendors redirect to the city homepage and are skipped (`is_foodpanda_dead`).
+
 ## Agent design
 An LLM orchestrator with tools. It decides which tool to call next; this is not a fixed pipeline.
 

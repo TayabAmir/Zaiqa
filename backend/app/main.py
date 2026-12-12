@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from langgraph.types import Command  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from .consumer import consumer_graph  # noqa: E402
 from .graph import LOGGERS, graph  # noqa: E402
 
 DB_PATH = Path(os.getenv("DB_PATH", Path(__file__).resolve().parents[2] / "data" / "zaiqa.db"))
@@ -37,8 +38,9 @@ def db() -> sqlite3.Connection:
 
 
 class Run:
-    def __init__(self, rid: str, brand: str, city: str, parent: Optional[str] = None):
-        self.id, self.brand, self.city, self.parent = rid, brand, city, parent
+    def __init__(self, rid: str, brand: str, city: str, parent: Optional[str] = None, kind: str = "owner"):
+        self.id, self.brand, self.city, self.parent, self.kind = rid, brand, city, parent, kind
+        self.graph = consumer_graph if kind == "customer" else graph
         self.status = "running"  # running | waiting | done | error
         self.logs: list[dict] = []
         self.pending: Optional[dict] = None
@@ -51,7 +53,7 @@ class Run:
         self.logs.append({"t": round(time.time() - self.created, 1), "msg": msg, "kind": kind})
 
     def public(self) -> dict:
-        return {"id": self.id, "parent": self.parent, "brand": self.brand, "city": self.city, "status": self.status,
+        return {"id": self.id, "kind": self.kind, "parent": self.parent, "brand": self.brand, "city": self.city, "status": self.status,
                 "logs": self.logs, "pending": self.pending, "report": self.report, "error": self.error}
 
     def save(self, state: dict | None = None) -> None:
@@ -72,13 +74,13 @@ async def drive(run: Run, inp: Any) -> None:
     """Run the graph until it finishes or hits an interrupt."""
     run.status, run.pending = "running", None
     try:
-        async for chunk in graph.astream(inp, cfg(run.id), stream_mode="updates"):
+        async for chunk in run.graph.astream(inp, cfg(run.id), stream_mode="updates"):
             if "__interrupt__" in chunk:
                 run.pending = chunk["__interrupt__"][0].value
                 run.status = "waiting"
                 return
-        snap = await graph.aget_state(cfg(run.id))
-        run.report = snap.values.get("report")
+        snap = await run.graph.aget_state(cfg(run.id))
+        run.report = snap.values.get("answer") if run.kind == "customer" else snap.values.get("report")
         run.status = "done"
         run.save({k: v for k, v in snap.values.items() if k != "report"})
     except Exception as e:  # noqa: BLE001
@@ -168,6 +170,22 @@ async def followup(rid: str, req: FollowupReq):
     inp.update({"run_id": run.id, "mode": "focused", "focus": req.question, "insights": state.get("insights") or [], "report": None,
                 "competitors": state.get("competitors") or []})
     start(run, inp)
+    return {"id": run.id}
+
+
+class AskReq(BaseModel):
+    query: str
+    city: str = "Lahore"
+
+
+@app.post("/api/ask")
+async def ask(req: AskReq):
+    """Customer (B2C) question: 'best karahi in Lahore', 'reviews about Daily Deli Co'."""
+    q = req.query.strip()
+    if not q:
+        raise HTTPException(400, "query is required")
+    run = Run(uuid.uuid4().hex[:12], q, req.city.strip() or "Lahore", kind="customer")
+    start(run, {"run_id": run.id, "query": q, "city": run.city})
     return {"id": run.id}
 
 

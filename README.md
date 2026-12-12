@@ -8,6 +8,10 @@ Zaiqa reads a restaurant's reviews from Foodpanda (every branch), TripAdvisor, G
 
 Follow-up questions ("Why isn't my zinger selling?") start a focused run on the same data.
 
+**For customers (B2C)**, on the same home page, in English or Roman Urdu:
+- **Find:** "best karahi in Lahore", "best zinger in DHA under 800". Returns the top 5 places, ranked by evidence (Foodpanda rating, number of reviews, how reviewers talk about the dish, food-guide mentions), each with the dish to order and an honest caveat.
+- **Brand lookup:** "reviews about Daily Deli Co", "Is Burger Lab worth it?". Returns a verdict, what people love, complaints, dishes to order and ratings per branch, plus a one-click "Own this place?" link to the owner report.
+
 ## Run with Docker
 ```bash
 cp .env.example .env        # add OLOSTEP_API_KEY and GEMINI_API_KEY
@@ -24,12 +28,15 @@ cd frontend && npm install && npm run dev      # http://localhost:5173
 
 ## Scripts
 - `scripts/probe_sources.py "Daily Deli Co"`: Phase 0 check of which sources return reviews
-- `scripts/e2e.py http://localhost:8000 KFC`: drives the full flow through the API (overall report + zinger follow-up)
+- `scripts/e2e.py http://localhost:8000 KFC`: drives the full owner flow through the API (overall report + zinger follow-up)
+- `scripts/ask.py "best karahi in Lahore"`: asks a customer question through `/api/ask`
 
 ## How the agent works
 `backend/app/graph.py` (LangGraph):
 
 `discover` (Olostep Search + Maps parser) → ⏸ **confirm sources + mode** → `collect` (Gemini tool-calling agent: `scrape_source`, `search_web`, `scrape_url`) → `analyze` (dish · sentiment · kitchen/delivery/service/price, Roman Urdu aware) → `suggest_competitors` (from Foodpanda "nearby" list) → ⏸ **confirm rivals** → `collect_competitors` (parallel scrapes / Olostep Batches) → `compare` → `report`.
+
+Customer agent (`backend/app/consumer.py`): `route` (Gemini intent parser, with a rule-based fallback) → `find` (Foodpanda search + food guides scraped in one Olostep search call → parallel scrapes → evidence-based ranking) | `lookup` (reuses discovery + review analysis, no confirmation pauses).
 
 Every Olostep and LLM response is cached in `data/cache/`. Set `OFFLINE=1` to replay a demo without network access.
 

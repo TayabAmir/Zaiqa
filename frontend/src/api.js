@@ -10,5 +10,6 @@ export const api = {
   get: (id) => fetch(`/api/runs/${id}`).then(j),
   resume: (id, payload) => post(`/api/runs/${id}/resume`, { payload }),
   followup: (id, question) => post(`/api/runs/${id}/followup`, { question }),
+  ask: (query, city) => post('/api/ask', { query, city }),
   health: () => fetch('/api/health').then(j),
 }
