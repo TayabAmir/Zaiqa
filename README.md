@@ -30,6 +30,10 @@ failed run gives its credit back.
 | `ACCESS_GATE=on` (default) | Server keys are used only with promo credits. Set `off` for a local demo where anyone can run. |
 | `PROMO_CODES=ZAIQA-DEMO:2:200,JUDGES:10` | `CODE:credits[:max redemptions]`. Each visitor (by IP) can redeem a code once. |
 
+## Deploy
+- Free on Render, as one container (UI + API): see [deploy/RENDER.md](deploy/RENDER.md).
+- Any VM with Docker (e.g. Oracle Cloud), with HTTPS via Caddy: see [deploy/DEPLOY.md](deploy/DEPLOY.md).
+
 ## Run locally (dev)
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt

@@ -1,0 +1,40 @@
+# Production (Oracle Cloud VM): only Caddy is public, on 80/443 with HTTPS.
+#   DOMAIN=<your-ip-with-dashes>.sslip.io docker compose -f docker-compose.prod.yml up -d --build
+services:
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      - OFFLINE=${OFFLINE:-0}
+      - ACCESS_GATE=${ACCESS_GATE:-on}
+      - PROMO_CODES=${PROMO_CODES:-}
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      - DOMAIN=${DOMAIN:?set DOMAIN, e.g. 1-2-3-4.sslip.io}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

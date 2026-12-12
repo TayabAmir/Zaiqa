@@ -230,10 +230,36 @@ def access_status(request: Request):
     return access.status(request.headers)
 
 
+def _client_ip(request: Request) -> str:
+    """Docker/nginx sets X-Real-IP. On a single-container host (Render), IP_HEADER=x-forwarded-for:
+    the first address is the visitor's (best effort; the per-code cap is the real limit)."""
+    h = os.getenv("IP_HEADER", "x-real-ip").lower()
+    val = (request.headers.get(h) or "").split(",")[0].strip()
+    return val or (request.client.host if request.client else "unknown")
+
+
 @app.post("/api/promo/redeem")
 def redeem(req: RedeemReq, request: Request):
-    ip = request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
+    ip = _client_ip(request)
     try:
         return access.redeem(req.code, ip)
     except access.AccessError as e:
         raise HTTPException(e.status, str(e)) from None
+
+
+# Single-container deploy (Render): serve the built React app from the same server.
+STATIC_DIR = Path(os.getenv("STATIC_DIR", ""))
+if os.getenv("STATIC_DIR") and STATIC_DIR.is_dir():
+    from fastapi.responses import FileResponse  # noqa: E402
+    from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+    app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404, "Not found")
+        f = (STATIC_DIR / path).resolve()
+        if path and f.is_file() and STATIC_DIR.resolve() in f.parents:
+            return FileResponse(f)
+        return FileResponse(STATIC_DIR / "index.html")

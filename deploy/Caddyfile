@@ -1,0 +1,11 @@
+# HTTPS in front of Zaiqa. Caddy gets and renews a free Let's Encrypt certificate for {$DOMAIN}.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy frontend:80 {
+		# runs can take a few minutes; never cut a request short
+		transport http {
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+}

@@ -1,0 +1,13 @@
+.env
+.git
+.venv
+.claude
+data
+demo-video
+deploy
+docs
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+.DS_Store
