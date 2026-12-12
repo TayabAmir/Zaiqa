@@ -5,6 +5,8 @@ services:
     environment:
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash-lite}
       - OFFLINE=${OFFLINE:-0}
+      - ACCESS_GATE=${ACCESS_GATE:-on}
+      - PROMO_CODES=${PROMO_CODES:-}
     volumes:
       - ./data:/data
     ports:

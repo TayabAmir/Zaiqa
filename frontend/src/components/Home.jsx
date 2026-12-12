@@ -18,7 +18,7 @@ const OWN = [
   [ShieldCheck, 'Rivals and fixes', 'What competitors do better, and your top 3 fixes.'],
 ]
 
-export default function Home({ onAsk, onOwn }) {
+export default function Home({ onAsk, onOwn, onKeys, status }) {
   const [tab, setTab] = useState('customer')
   const [q, setQ] = useState('')
   const [brand, setBrand] = useState('')
@@ -29,7 +29,7 @@ export default function Home({ onAsk, onOwn }) {
 
   return (
     <div className="min-h-screen">
-      <Header onHome={() => {}}>
+      <Header onHome={() => {}} onKeys={onKeys} status={status}>
         <button onClick={() => setTab(eat ? 'owner' : 'customer')}
           className="hidden sm:inline-flex items-center gap-2 text-sm font-medium px-4 min-h-10 rounded-full border border-line bg-white hover:border-ink transition-colors">
           {eat ? <><Store className="size-4" aria-hidden="true" />I own a restaurant</> : <><UtensilsCrossed className="size-4" aria-hidden="true" />I want to eat</>}
@@ -118,6 +118,7 @@ export default function Home({ onAsk, onOwn }) {
 
           <Preview eat={eat} />
         </div>
+        <AccessNote status={status} onKeys={onKeys} />
 
         <ul className="grid sm:grid-cols-3 gap-4 mt-14">
           {(eat ? EAT : OWN).map(([Icon, t, d]) => (
@@ -129,6 +130,18 @@ export default function Home({ onAsk, onOwn }) {
           ))}
         </ul>
       </main>
+    </div>
+  )
+}
+
+function AccessNote({ status, onKeys }) {
+  if (!status || !status.gate || status.can_run && !status.promo_credits) return null
+  const text = status.can_run ? `You have ${status.promo_credits} free run${status.promo_credits === 1 ? '' : 's'} left from your promo code.`
+    : 'To run a search, add your own Olostep and Gemini API keys, or a promo code.'
+  return (
+    <div className={`mt-6 rounded-xl px-4 py-3 text-sm flex flex-wrap items-center gap-x-3 gap-y-1 ${status.can_run ? 'bg-leaf-soft text-leaf' : 'bg-saffron-soft text-ink'}`}>
+      <span className="font-medium">{text}</span>
+      <button onClick={onKeys} className="font-semibold text-saffron underline underline-offset-2 min-h-8">{status.can_run ? 'Manage keys' : 'Add keys or a promo code'}</button>
     </div>
   )
 }

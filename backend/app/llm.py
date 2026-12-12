@@ -21,6 +21,9 @@ LLM_CACHE.mkdir(parents=True, exist_ok=True)
 _sem = asyncio.Semaphore(int(os.getenv("LLM_CONCURRENCY", "8")))
 
 
+from .access import gemini_key, key_rejected  # noqa: E402
+
+
 def chat(temperature: float = 0.2, model: str | None = None, timeout: float | None = None) -> ChatGoogleGenerativeAI:
     kw = {}
     if os.getenv("GEMINI_THINKING_BUDGET"):  # only some models accept it; off by default
@@ -28,7 +31,7 @@ def chat(temperature: float = 0.2, model: str | None = None, timeout: float | No
     return ChatGoogleGenerativeAI(
         model=model or MODEL,
         temperature=temperature,
-        google_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"),
+        google_api_key=gemini_key(),  # visitor key for this run, else the server key
         max_retries=1,
         timeout=timeout or float(os.getenv("LLM_TIMEOUT", "60")),
         **kw,
@@ -58,6 +61,9 @@ async def structured(schema: Type[T], system: str, user: str, timeout: float | N
                 return out
             except Exception as e:  # noqa: BLE001 - retry any provider hiccup
                 last = e
+                if "API_KEY_INVALID" in str(e) or "API key not valid" in str(e):
+                    key_rejected("gemini")
+                    break  # a bad key won't work on any model
                 await asyncio.sleep(0.5 if fast else min(3 * (attempt + 1), 12))
     raise RuntimeError(f"LLM failed for {schema.__name__}: {last}")
 

@@ -18,7 +18,7 @@ from . import analysis
 from .llm import chat
 from .models import Source
 from .olostep import OlostepError, olostep
-from .sources import collect_source, discover, find_foodpanda_page, parse_foodpanda, scrape_foodpanda, sid
+from .sources import UNSUPPORTED_SOCIAL, collect_source, discover, find_foodpanda_page, parse_foodpanda, scrape_foodpanda, sid
 
 # run_id -> log function (set by the run manager)
 LOGGERS: dict[str, Callable[[str, str], None]] = {}
@@ -90,6 +90,7 @@ async def node_collect(state: ZState) -> dict:
     """LLM orchestrator: decides which confirmed sources to scrape and whether to search for more evidence."""
     brand, city = state["brand"], state["city"]
     confirmed = [Source(**s) for s in state["sources"] if s["confirmed"] and s.get("supported", True)]
+    log(state, UNSUPPORTED_SOCIAL)
     by_id = {s.id: s for s in confirmed}
     collected: dict[str, dict] = {c["source_id"]: c for c in state.get("collected") or []}
     extra_reviews: list[dict] = []
@@ -255,6 +256,9 @@ async def node_compare(state: ZState) -> dict:
     return {"gaps": gaps}
 
 
+MIN_REVIEWS = 3
+
+
 async def node_report(state: ZState) -> dict:
     focus, mode = state.get("focus"), state.get("mode", "overall")
     insights = state["insights"]
@@ -272,21 +276,30 @@ async def node_report(state: ZState) -> dict:
     worst = [{"review_id": rid, "text": reviews[rid]["text"][:500], "platform": reviews[rid]["platform"],
               "branch": reviews[rid].get("branch")} for rid in neg_ids[:5] if rid in reviews]
     focus_ins = [i for i in insights if i.get("relevant_to_focus")] if focus else []
-    log(state, "Writing the report, fixes and draft replies…", "step")
-    llm_out = await analysis.write_report(state["brand"], mode, focus, diag, heat, state.get("gaps") or {},
-                                          brand_prof, worst, focus_ins)
+    n_reviews = len(reviews)
+    if n_reviews < MIN_REVIEWS:  # grounding: no invented diagnosis without written reviews
+        log(state, f"Only {n_reviews} written review(s) found — not enough to diagnose honestly. Showing the facts only.", "step")
+        llm_out = {"limited": True, "headline": f"Not enough reviews to diagnose {state['brand']} yet",
+                   "diagnosis": (f"We read {n_reviews} written review(s). Ratings, menu and rivals below are shown as found; "
+                                 "add a Foodpanda, TripAdvisor or other review page on the sources step to get a full diagnosis."),
+                   "fixes": [], "draft_replies": [], "ranked_reasons": []}
+    else:
+        log(state, "Writing the report, fixes and draft replies…", "step")
+        llm_out = await analysis.write_report(state["brand"], mode, focus, diag, heat, state.get("gaps") or {},
+                                              brand_prof, worst, focus_ins)
     platforms = {}
     for c in state["collected"]:
         src = next((s for s in state["sources"] if s["id"] == c["source_id"]), None)
         plat = src["platform"] if src else "web"
-        p = platforms.setdefault(plat, {"platform": plat, "ratings": [], "reviews_collected": 0, "branches": []})
+        p = platforms.setdefault(plat, {"platform": plat, "ratings": [], "reviews_collected": 0, "menu_items": 0, "branches": []})
+        p["menu_items"] += len(c.get("menu") or [])
         if c.get("rating"):
             p["ratings"].append(c["rating"])
         p["reviews_collected"] += len(c["reviews"])
         if src and src.get("branch"):
             p["branches"].append({"branch": src["branch"], "rating": c.get("rating"), "review_count": c.get("review_count")})
     scorecard = [{"platform": k, "rating": round(sum(v["ratings"]) / len(v["ratings"]), 2) if v["ratings"] else None,
-                  "reviews_collected": v["reviews_collected"], "branches": v["branches"]} for k, v in platforms.items()]
+                  "reviews_collected": v["reviews_collected"], "menu_items": v["menu_items"], "branches": v["branches"]} for k, v in platforms.items()]
     report = {
         "brand": state["brand"], "city": state["city"], "mode": mode, "focus": focus,
         "scorecard": scorecard, "dish_heatmap": heat, "stats": diag, "brand_profile": brand_prof,

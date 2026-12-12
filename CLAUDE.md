@@ -58,6 +58,8 @@ Reviews are often Roman Urdu mixed with English ("taste kamaal tha but rider ne 
 - Storage: SQLite (`data/zaiqa.db`) for runs/reports/state. Every Olostep response is cached in `data/cache/`, every LLM output in `data/cache/llm/`. `OFFLINE=1` replays from cache only.
 - Docker: `docker compose up --build` → UI on :3000 (nginx proxies `/api` to backend :8000).
 - Secrets in `.env` (`OLOSTEP_API_KEY`, `GEMINI_API_KEY`). Never commit `.env`.
+- Access (`backend/app/access.py`): no accounts. Each run uses the visitor's own keys (request headers, held in memory for that run only, set via ContextVars) or one promo credit on the server keys. `ACCESS_GATE=on` by default; `PROMO_CODES=CODE:credits[:cap]`. A rejected visitor key fails the run with a clear message.
+- Instagram, Facebook and TikTok are shown everywhere as "Not supported yet" (log line, "Is this you?" social block, Sources strip); only public post previews feed social buzz.
 
 ## Phase 0 probe results (Daily Deli Co, Lahore, Dec 2026)
 - **Foodpanda** `/restaurant/{code}/{slug}/reviews`: works. ~20–30 recent reviews per branch, full menu with prices, deals, and a "nearby restaurants" list (used for competitor suggestions). Two page layouts exist; `parse_foodpanda` handles both and fetches the menu page when the reviews layout has no menu.

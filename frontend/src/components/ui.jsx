@@ -1,5 +1,5 @@
 // Small shared building blocks so every screen uses the same tokens.
-import { Loader2 } from 'lucide-react'
+import { Ban, Camera, Loader2, Music2, Users } from 'lucide-react'
 
 export const rs = (n, empty = '') => (n == null ? empty : `Rs ${Number(n).toLocaleString('en-PK')}`)
 
@@ -71,3 +71,50 @@ export function ErrorBox({ title = 'Something went wrong', detail, action }) {
 
 export const input = 'w-full rounded-xl border border-line bg-white px-4 min-h-12 text-base placeholder:text-stone-400 ' +
   'transition-colors focus:border-saffron focus:ring-4 focus:ring-saffron/15'
+
+// Instagram, Facebook and TikTok: shown everywhere we list sources, but not read yet.
+export const SOCIAL = [['instagram', 'Instagram', Camera], ['facebook', 'Facebook', Users], ['tiktok', 'TikTok', Music2]]
+
+export function NotSupported({ label, icon: Icon, url }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-dashed border-line bg-stone-50 px-3.5 py-3 text-sm">
+      <span className="grid place-items-center size-8 rounded-lg bg-white border border-line text-muted shrink-0"><Icon className="size-4" aria-hidden="true" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-stone-600">{label}</span>
+        {url && <span className="block text-xs text-muted truncate">{url.replace(/^https?:\/\/(www\.)?/, '')}</span>}
+      </span>
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted whitespace-nowrap"><Ban className="size-3.5" aria-hidden="true" />Not supported yet</span>
+    </div>
+  )
+}
+
+// One compact line listing what was read and the three social platforms we can't read yet.
+export function SourcesStrip({ read = [] }) {
+  return (
+    <section aria-label="Sources" className="rounded-2xl border border-line bg-white p-4 sm:p-5 text-sm">
+      <div className="font-semibold">Sources</div>
+      {read.length > 0 && <p className="text-muted mt-1">Read: {read.join(' · ')}</p>}
+      <div className="flex flex-wrap gap-2 mt-3">
+        {SOCIAL.map(([k, label, Icon]) => (
+          <span key={k} className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-line bg-stone-50 px-3 py-1 text-stone-600">
+            <Icon className="size-3.5" aria-hidden="true" />{label}<span className="text-muted">· Not supported yet</span>
+          </span>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+// An API error, with a way to add keys when the server says the run needs them.
+export function RunError({ error, onKeys, title }) {
+  if (!error) return null
+  const needsKeys = error.needsKeys
+  return (
+    <ErrorBox title={needsKeys ? 'Add API keys to run this' : title || 'Something went wrong'} detail={error.message || String(error)}
+      action={needsKeys && onKeys && (
+        <button onClick={onKeys} className="mt-3 inline-flex items-center gap-1.5 px-4 min-h-10 rounded-full bg-ink text-white text-sm font-semibold hover:bg-saffron transition-colors">
+          Add API keys or a promo code
+        </button>
+      )} />
+  )
+}
