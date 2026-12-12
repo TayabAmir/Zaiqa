@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 from typing import Any, Callable, Optional, TypedDict
 
@@ -145,7 +146,10 @@ async def node_collect(state: ZState) -> dict:
         HumanMessage(content=f"Brand: {brand}, {city}. Confirmed sources: {json.dumps(plan)}"),
     ]
     llm = chat(0).bind_tools(list(tools.values()))
-    for _ in range(6):
+    offline = os.getenv("OFFLINE", "0") == "1"
+    if offline:
+        log(state, "Offline replay: collecting confirmed sources from cache")
+    for _ in range(0 if offline else 6):
         try:
             ai: AIMessage = await llm.ainvoke(messages)
         except Exception as e:  # noqa: BLE001
@@ -163,7 +167,8 @@ async def node_collect(state: ZState) -> dict:
     if missing:
         await asyncio.gather(*(scrape_source.ainvoke({"source_id": s.id}) for s in missing))
 
-    out = list(collected.values())
+    # stable order (confirmed-source order, not scrape-completion order) so prompts and LLM cache keys repeat
+    out = [collected[s.id] for s in confirmed if s.id in collected]
     if extra_reviews:
         out.append({"source_id": "agent_extra", "rating": None, "review_count": None, "reviews": extra_reviews,
                     "menu": [], "nearby": [], "deals": []})

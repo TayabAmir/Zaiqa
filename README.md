@@ -32,3 +32,10 @@ cd frontend && npm install && npm run dev      # http://localhost:5173
 `discover` (Olostep Search + Maps parser) → ⏸ **confirm sources + mode** → `collect` (Gemini tool-calling agent: `scrape_source`, `search_web`, `scrape_url`) → `analyze` (dish · sentiment · kitchen/delivery/service/price, Roman Urdu aware) → `suggest_competitors` (from Foodpanda "nearby" list) → ⏸ **confirm rivals** → `collect_competitors` (parallel scrapes / Olostep Batches) → `compare` → `report`.
 
 Every Olostep and LLM response is cached in `data/cache/`. Set `OFFLINE=1` to replay a demo without network access.
+
+## Offline demo replay
+Run the demo once online, then replay it with no network (same clicks):
+```bash
+docker compose -f docker-compose.yml -f docker-compose.offline.yml up -d
+```
+This sets `OFFLINE=1` and blocks all outbound traffic; everything is served from `data/cache/`.

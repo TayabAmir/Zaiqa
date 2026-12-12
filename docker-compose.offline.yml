@@ -1,0 +1,10 @@
+# Offline demo replay: serve everything from data/cache and block all outbound traffic.
+#   docker compose -f docker-compose.yml -f docker-compose.offline.yml up -d
+services:
+  backend:
+    environment:
+      - OFFLINE=1
+      # dead proxy: any request that escapes the cache fails instead of reaching the internet
+      - HTTP_PROXY=http://127.0.0.1:9
+      - HTTPS_PROXY=http://127.0.0.1:9
+      - NO_PROXY=localhost,127.0.0.1,backend
