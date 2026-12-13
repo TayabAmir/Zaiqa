@@ -6,6 +6,9 @@ No accounts. The browser sends either its own keys (X-Olostep-Key + X-Gemini-Key
 Env:
   ACCESS_GATE    on (default) | off  — off lets anyone use the server keys (local demo).
   PROMO_CODES    "CODE:credits[:max_redemptions],..." e.g. "ZAIQA-DEMO:2:200,JUDGES:10"
+  FREE_RUNS      "runs:total:per_network" (default "1:100:10"): every new browser gets `runs` free runs, without a
+                 code. At most `per_network` browsers per IP (people sharing one Wi-Fi still each get one) and
+                 `total` overall. "0" turns it off.
 """
 from __future__ import annotations
 
@@ -102,6 +105,31 @@ def redeem(code: str, ip: str) -> dict:
     return {"token": token, "credits": credits, "again": False}
 
 
+FREE = "__FREE__"
+
+
+def free_runs() -> tuple[int, int, int]:
+    bits = [b.strip() for b in os.getenv("FREE_RUNS", "1:100:10").split(":")]
+    num = lambda k, d: int(bits[k]) if len(bits) > k and bits[k] else d  # noqa: E731
+    return num(0, 1), num(1, 100), num(2, 10)
+
+
+def claim_free(ip: str) -> dict:
+    """One free-run token per browser; the browser calls this once, on its first visit."""
+    runs, total, per_net = free_runs()
+    if not gate_on() or runs <= 0:
+        raise AccessError(404, "No free runs on this server.")
+    v = _visitor(ip)
+    with _db() as con:
+        if con.execute("SELECT COUNT(*) FROM promo_tokens WHERE code=?", (FREE,)).fetchone()[0] >= total:
+            raise AccessError(410, "The free runs are used up for now. Add your own keys or a promo code.")
+        if con.execute("SELECT COUNT(*) FROM promo_tokens WHERE code=? AND visitor=?", (FREE, v)).fetchone()[0] >= per_net:
+            raise AccessError(429, "Free runs for your network are used up. Add your own keys or a promo code.")
+        token = secrets.token_urlsafe(24)
+        con.execute("INSERT INTO promo_tokens VALUES (?,?,?,?,?)", (token, FREE, runs, v, time.time()))
+    return {"token": token, "credits": runs}
+
+
 def credits_left(token: str | None) -> int | None:
     if not token:
         return None
@@ -156,4 +184,5 @@ def status(headers) -> dict:
     keys = own_keys(headers)
     left = credits_left((headers.get("x-promo-token") or "").strip())
     return {"gate": gate_on(), "own_keys": bool(keys), "promo_credits": left, "promo_available": bool(promo_codes()),
+            "free_runs": free_runs()[0] if gate_on() else 0,
             "can_run": bool(keys) or bool(left) or not gate_on()}

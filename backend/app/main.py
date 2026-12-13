@@ -238,6 +238,14 @@ def _client_ip(request: Request) -> str:
     return val or (request.client.host if request.client else "unknown")
 
 
+@app.post("/api/free")
+def claim_free(request: Request):
+    try:
+        return access.claim_free(_client_ip(request))
+    except access.AccessError as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
 @app.post("/api/promo/redeem")
 def redeem(req: RedeemReq, request: Request):
     ip = _client_ip(request)

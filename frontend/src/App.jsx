@@ -3,14 +3,23 @@ import Home from './components/Home'
 import OwnerFlow from './components/OwnerFlow'
 import CustomerFlow from './components/CustomerFlow'
 import KeysPage from './components/KeysPage'
-import { api } from './api'
+import { access, api } from './api'
 
 // One app, two audiences: customers ask questions, owners get the growth report.
-// Runs are paid by the visitor's own keys or a promo code (see KeysPage).
+// Runs are paid by the visitor's own keys, a promo code (see KeysPage) or the free run each new browser gets.
 export default function App() {
   const [view, setView] = useState({ name: 'home' })
   const [status, setStatus] = useState(null)
-  const refresh = useCallback(() => { api.access().then(setStatus).catch(() => setStatus(null)) }, [])
+  const refresh = useCallback(() => {
+    api.access().then(async (s) => {
+      // First visit: claim this browser's free run(s), so a new visitor can try Zaiqa without a code.
+      if (s.gate && s.free_runs > 0 && !s.own_keys && s.promo_credits == null && !access.freeTried()) {
+        access.markFreeTried()
+        try { access.savePromo((await api.claimFree()).token); s = await api.access() } catch { /* none left: keys page explains */ }
+      }
+      setStatus(s)
+    }).catch(() => setStatus(null))
+  }, [])
   useEffect(() => { refresh() }, [refresh])
 
   const go = (v) => { setView(v); window.scrollTo({ top: 0 }) }
