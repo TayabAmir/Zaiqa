@@ -101,8 +101,8 @@ export default function KeysPage({ status, onChange, onBack }) {
 function StatusLine({ status }) {
   if (!status) return null
   const [tone, text] = status.own_keys ? ['leaf', 'Using your own keys. Runs are unlimited and billed to your accounts.']
-    : status.promo_credits ? ['leaf', `Promo active: ${status.promo_credits} free run${status.promo_credits === 1 ? '' : 's'} left.`]
-    : status.promo_credits === 0 ? ['chili', 'Your promo runs are used up. Add your own keys to keep going.']
+    : status.promo_credits ? ['leaf', `You have ${status.promo_credits} free run${status.promo_credits === 1 ? '' : 's'} left.`]
+    : status.promo_credits === 0 ? ['chili', 'Your free runs are used up. Add your own keys or a promo code to keep going.']
     : !status.gate ? ['leaf', 'This server lets anyone run searches on its own keys right now.']
     : ['chili', 'No keys yet. Add your keys or a promo code to run a search.']
   return (

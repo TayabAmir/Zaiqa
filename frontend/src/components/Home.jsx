@@ -136,7 +136,7 @@ export default function Home({ onAsk, onOwn, onKeys, status }) {
 
 function AccessNote({ status, onKeys }) {
   if (!status || !status.gate || status.can_run && !status.promo_credits) return null
-  const text = status.can_run ? `You have ${status.promo_credits} free run${status.promo_credits === 1 ? '' : 's'} left from your promo code.`
+  const text = status.can_run ? `You have ${status.promo_credits} free run${status.promo_credits === 1 ? '' : 's'} left.`
     : 'To run a search, add your own Olostep and Gemini API keys, or a promo code.'
   return (
     <div className={`mt-6 rounded-xl px-4 py-3 text-sm flex flex-wrap items-center gap-x-3 gap-y-1 ${status.can_run ? 'bg-leaf-soft text-leaf' : 'bg-saffron-soft text-ink'}`}>

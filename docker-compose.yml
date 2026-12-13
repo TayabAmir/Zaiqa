@@ -7,6 +7,7 @@ services:
       - OFFLINE=${OFFLINE:-0}
       - ACCESS_GATE=${ACCESS_GATE:-on}
       - PROMO_CODES=${PROMO_CODES:-}
+      - FREE_RUNS=${FREE_RUNS:-1:100:10}
     volumes:
       - ./data:/data
     ports:

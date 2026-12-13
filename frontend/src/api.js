@@ -8,6 +8,9 @@ export const access = {
   saveKeys: ({ olostep, gemini }) => { store.set('zaiqa.olostepKey', olostep.trim()); store.set('zaiqa.geminiKey', gemini.trim()) },
   promo: () => store.get('zaiqa.promoToken'),
   savePromo: (t) => store.set('zaiqa.promoToken', t),
+  // the free run is claimed once per browser, even if it fails (no retry loop)
+  freeTried: () => store.get('zaiqa.freeTried') === '1',
+  markFreeTried: () => store.set('zaiqa.freeTried', '1'),
 }
 
 const headers = () => {
@@ -43,4 +46,5 @@ export const api = {
   health: () => fetch('/api/health').then(j),
   access: () => fetch('/api/access', { headers: headers() }).then(j),
   redeem: (code) => post('/api/promo/redeem', { code }),
+  claimFree: () => post('/api/free', {}),
 }

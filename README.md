@@ -22,13 +22,14 @@ Open http://localhost:3000. The API is at http://localhost:8000/api/health.
 ## Who pays for runs (API keys and promo codes)
 No login. Visitors either add their own Olostep and Gemini keys on the **API keys** page (stored only in their browser, sent as
 `X-Olostep-Key` / `X-Gemini-Key`, used for that run, never saved on the server), or redeem a promo code for a few free runs on
-the server's keys. A run is one customer search or lookup, one owner report or one follow-up; confirmations are free, and a
+the server's keys. Every new browser also gets **one free run** automatically (`FREE_RUNS`). A run is one customer search or lookup, one owner report or one follow-up; confirmations are free, and a
 failed run gives its credit back.
 
 | Env | Meaning |
 |---|---|
 | `ACCESS_GATE=on` (default) | Server keys are used only with promo credits. Set `off` for a local demo where anyone can run. |
 | `PROMO_CODES=ZAIQA-DEMO:2:200,JUDGES:10` | `CODE:credits[:max redemptions]`. Each visitor (by IP) can redeem a code once. |
+| `FREE_RUNS` | `runs:total:per_network`, default `1:100:10`: free runs per new browser, total for the server, and how many browsers on one network (shared Wi-Fi) can claim them. `0` turns it off. |
 
 ## Deploy
 - Free on Render, as one container (UI + API): see [deploy/RENDER.md](deploy/RENDER.md).

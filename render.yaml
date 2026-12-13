@@ -17,6 +17,8 @@ services:
         sync: false
       - key: PROMO_SALT
         generateValue: true
+      - key: FREE_RUNS          # runs per new browser : total : browsers per network
+        value: "1:100:10"
       - key: ACCESS_GATE
         value: "on"
       - key: GEMINI_MODEL
