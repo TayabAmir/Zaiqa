@@ -14,7 +14,7 @@ export default function ActivityFeed({ run }) {
   const [dot, label] = STATUS[run?.status] || ['bg-stone-300', 'Idle']
 
   return (
-    <aside aria-label="Agent activity" className="lg:sticky lg:top-24 rounded-2xl border border-line bg-white overflow-hidden">
+    <aside aria-label="Agent activity" className="lg:sticky lg:top-24 rounded-2xl border border-line bg-white shadow-soft overflow-hidden">
       <div className="px-4 py-3 border-b border-line flex items-center justify-between">
         <div className="text-sm font-semibold inline-flex items-center gap-2"><Activity className="size-4 text-saffron" aria-hidden="true" />Agent activity</div>
         <div className="text-xs font-medium flex items-center gap-1.5 text-muted" aria-live="polite">

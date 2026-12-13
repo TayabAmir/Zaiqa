@@ -5,10 +5,10 @@ export const rs = (n, empty = '') => (n == null ? empty : `Rs ${Number(n).toLoca
 
 export function Card({ title, sub, icon: Icon, children, className = '' }) {
   return (
-    <section className={`rounded-2xl border border-line bg-white p-5 sm:p-6 ${className}`}>
+    <section className={`rounded-2xl border border-line bg-white shadow-soft shadow-soft p-5 sm:p-6 ${className}`}>
       {title && (
-        <h3 className="font-display text-xl flex items-center gap-2">
-          {Icon && <Icon className="size-5 text-saffron shrink-0" aria-hidden="true" />}{title}
+        <h3 className="font-display text-xl font-semibold flex items-center gap-2.5">
+          {Icon && <span className="grid place-items-center size-8 rounded-lg bg-saffron-soft text-saffron shrink-0"><Icon className="size-4" aria-hidden="true" /></span>}{title}
         </h3>
       )}
       {sub && <p className="text-sm text-muted mt-1">{sub}</p>}
@@ -43,16 +43,19 @@ export function Stars({ rating, count, dark = false }) {
 
 export function Primary({ children, className = '', ...p }) {
   return (
-    <button {...p} className={`inline-flex items-center justify-center gap-2 rounded-xl bg-ink text-white font-semibold min-h-12 px-6
-      transition-colors duration-150 hover:bg-saffron disabled:opacity-40 disabled:hover:bg-ink ${className}`}>{children}</button>
+    <button {...p} className={`inline-flex items-center justify-center gap-2 rounded-full bg-saffron text-white font-semibold min-h-12 px-6 shadow-glow
+      transition-[background-color,transform] duration-150 hover:bg-saffron-deep active:scale-[.98] disabled:opacity-40 disabled:shadow-none disabled:hover:bg-saffron ${className}`}>{children}</button>
   )
 }
 
 export function Spinner({ title, msg, note }) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-10 text-center" role="status" aria-live="polite">
-      <Loader2 className="mx-auto size-10 text-saffron animate-spin" aria-hidden="true" />
-      <h2 className="font-display text-2xl mt-5">{title}</h2>
+    <div className="rounded-3xl border border-line bg-white shadow-soft p-10 sm:p-14 text-center" role="status" aria-live="polite">
+      <div className="relative mx-auto size-16 grid place-items-center" aria-hidden="true">
+        <span className="absolute inset-0 rounded-full bg-saffron/15 ring-pulse" />
+        <span className="relative grid place-items-center size-12 rounded-full bg-saffron-soft"><Loader2 className="size-6 text-saffron animate-spin" /></span>
+      </div>
+      <h2 className="font-display text-2xl font-semibold mt-6">{title}</h2>
       <p className="text-muted mt-2 text-sm">{msg}</p>
       {note && <p className="text-muted/80 mt-6 text-xs">{note}</p>}
     </div>
@@ -69,8 +72,8 @@ export function ErrorBox({ title = 'Something went wrong', detail, action }) {
   )
 }
 
-export const input = 'w-full rounded-xl border border-line bg-white px-4 min-h-12 text-base placeholder:text-stone-400 ' +
-  'transition-colors focus:border-saffron focus:ring-4 focus:ring-saffron/15'
+export const input = 'w-full rounded-xl border border-line bg-white px-4 min-h-12 text-base placeholder:text-stone-400 shadow-[inset_0_1px_2px_rgb(23_18_14/0.04)] ' +
+  'transition-[border-color,box-shadow] focus:border-saffron focus:ring-4 focus:ring-saffron/15'
 
 // Instagram, Facebook and TikTok: shown everywhere we list sources, but not read yet.
 export const SOCIAL = [['instagram', 'Instagram', Camera], ['facebook', 'Facebook', Users], ['tiktok', 'TikTok', Music2]]
@@ -91,7 +94,7 @@ export function NotSupported({ label, icon: Icon, url }) {
 // One compact line listing what was read and the three social platforms we can't read yet.
 export function SourcesStrip({ read = [] }) {
   return (
-    <section aria-label="Sources" className="rounded-2xl border border-line bg-white p-4 sm:p-5 text-sm">
+    <section aria-label="Sources" className="rounded-2xl border border-line bg-white shadow-soft shadow-soft p-4 sm:p-5 text-sm">
       <div className="font-semibold">Sources</div>
       {read.length > 0 && <p className="text-muted mt-1">Read: {read.join(' · ')}</p>}
       <div className="flex flex-wrap gap-2 mt-3">
@@ -112,7 +115,7 @@ export function RunError({ error, onKeys, title }) {
   return (
     <ErrorBox title={needsKeys ? 'Add API keys to run this' : title || 'Something went wrong'} detail={error.message || String(error)}
       action={needsKeys && onKeys && (
-        <button onClick={onKeys} className="mt-3 inline-flex items-center gap-1.5 px-4 min-h-10 rounded-full bg-ink text-white text-sm font-semibold hover:bg-saffron transition-colors">
+        <button onClick={onKeys} className="mt-3 inline-flex items-center gap-1.5 px-4 min-h-10 rounded-full bg-saffron text-white text-sm font-semibold hover:bg-saffron-deep transition-colors">
           Add API keys or a promo code
         </button>
       )} />

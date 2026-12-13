@@ -39,7 +39,7 @@ export default function CustomerFlow({ query, city, onHome, onAsk, onOwn, onKeys
           <Search className="size-4 text-muted shrink-0" aria-hidden="true" />
           <label htmlFor="ask-again" className="sr-only">Ask another question</label>
           <input id="ask-again" value={q} onChange={(e) => setQ(e.target.value)} className="flex-1 min-w-0 bg-transparent px-2 min-h-10 text-sm" />
-          <button className="px-4 min-h-8 rounded-full bg-ink text-white text-sm font-semibold hover:bg-saffron transition-colors">Ask</button>
+          <button className="px-4 min-h-8 rounded-full bg-saffron text-white text-sm font-semibold hover:bg-saffron-deep transition-colors">Ask</button>
         </form>
       </Header>
 
@@ -72,9 +72,9 @@ function FindAnswer({ a, onAsk }) {
 
       <ol className="space-y-4">
         {a.results.map((r, i) => (
-          <li key={r.name} className={`rounded-2xl bg-white p-5 sm:p-6 ${i === 0 ? 'border-2 border-saffron' : 'border border-line'}`}>
+          <li key={r.name} className={`rounded-2xl bg-white shadow-soft p-5 sm:p-6 ${i === 0 ? 'border-2 border-saffron shadow-lift' : 'border border-line'}`}>
             <div className="flex items-start gap-4">
-              <div className={`font-display text-3xl font-bold w-8 shrink-0 ${i === 0 ? 'text-saffron' : 'text-stone-400'}`} aria-label={`Rank ${i + 1}`}>{i + 1}</div>
+              <div className={`grid place-items-center size-11 rounded-2xl font-display text-xl font-bold shrink-0 ${i === 0 ? 'bg-saffron text-white shadow-glow' : 'bg-stone-100 text-stone-500'}`} aria-label={`Rank ${i + 1}`}>{i + 1}</div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <h3 className="font-display text-xl font-bold">{r.name}</h3>
@@ -207,7 +207,7 @@ function LookupAnswer({ a, onOwn, onAsk }) {
 
   if (a.limited) return (
     <div className="space-y-5">
-      <section className="rounded-3xl bg-ink text-white p-6 sm:p-8">
+      <section className="rounded-3xl panel-ink text-white p-6 sm:p-8">
         <div className="text-sm font-semibold text-turmeric">{a.brand} · {a.city}</div>
         <h2 className="font-display text-3xl font-bold mt-2">Not enough reviews to give an honest verdict</h2>
         <p className="text-stone-300 mt-3 max-w-2xl">{a.note}</p>
@@ -238,7 +238,7 @@ function LookupAnswer({ a, onOwn, onAsk }) {
   return (
     <div className="space-y-5">
       <AreaNote text={a.area_note} />
-      <section className="rounded-3xl bg-ink text-white p-6 sm:p-8">
+      <section className="rounded-3xl panel-ink text-white p-6 sm:p-8">
         <div className="text-sm font-semibold text-turmeric">{a.brand} · {a.city} · {a.reviews_read} reviews read</div>
         <h2 className="font-display text-3xl md:text-4xl font-bold mt-3 leading-tight max-w-3xl">{a.verdict}</h2>
         {a.good_for?.length > 0 && <div className="flex flex-wrap gap-2 mt-5">{a.good_for.map((g) => <span key={g} className="text-sm px-3 py-1 rounded-full bg-white/10">{g}</span>)}</div>}
@@ -290,7 +290,7 @@ function LookupAnswer({ a, onOwn, onAsk }) {
 
       <div className="grid sm:grid-cols-2 gap-3">
         <button onClick={() => onAsk(`Best ${top || 'food'} in ${a.city}`)}
-          className="rounded-2xl border border-line bg-white p-5 text-left hover:border-ink transition-colors flex gap-3">
+          className="rounded-2xl border border-line bg-white shadow-soft p-5 text-left hover:border-ink transition-colors flex gap-3">
           <Scale className="size-5 text-saffron shrink-0 mt-0.5" aria-hidden="true" />
           <span><span className="block text-sm text-muted">Compare</span><span className="font-semibold">Who else does {top || 'this'} well?</span></span>
         </button>
