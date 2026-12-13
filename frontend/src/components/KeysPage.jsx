@@ -47,7 +47,7 @@ export default function KeysPage({ status, onChange, onBack }) {
 
         <StatusLine status={status} />
 
-        <form onSubmit={save} className="mt-8 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <form onSubmit={save} className="mt-8 rounded-2xl border border-line bg-white shadow-soft p-5 sm:p-6">
           <h2 className="font-display text-2xl font-bold flex items-center gap-2"><KeyRound className="size-6 text-saffron" aria-hidden="true" />Your API keys</h2>
           <div className="space-y-5 mt-5">
             {KEYS.map(([k, label, what, href, linkText]) => (

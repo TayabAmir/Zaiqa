@@ -38,7 +38,7 @@ export default function Report({ report: r, onAsk, asking }) {
   return (
     <div className="space-y-6">
       {/* headline */}
-      <section className="rounded-3xl bg-ink text-white p-6 sm:p-8">
+      <section className="rounded-3xl panel-ink text-white p-6 sm:p-8">
         <div className="text-sm font-semibold text-turmeric">
           {focused ? `Focused · ${r.focus}` : 'Overall report'} · {r.brand}, {r.city}
         </div>
@@ -199,7 +199,7 @@ export default function Report({ report: r, onAsk, asking }) {
         <h3 className="font-display text-2xl font-bold mb-3 flex items-center gap-2"><Lightbulb className="size-6 text-saffron" aria-hidden="true" />{focused ? 'Fixes for this' : 'Your top 3 fixes'}</h3>
         <ol className="grid md:grid-cols-3 gap-4">
           {r.fixes?.slice(0, 3).map((f, i) => (
-            <li key={i} className="rounded-2xl border border-line bg-white p-5 flex flex-col">
+            <li key={i} className="rounded-2xl border border-line bg-white shadow-soft p-5 flex flex-col">
               <div className="flex items-center justify-between">
                 <span className="grid place-items-center size-9 rounded-full bg-ink text-white font-display font-bold">{i + 1}</span>
                 <Chip tone={IMPACT[f.impact] || 'neutral'}>{f.impact} impact</Chip>
@@ -232,7 +232,7 @@ export default function Report({ report: r, onAsk, asking }) {
           <label htmlFor="followup" className="sr-only">Follow-up question</label>
           <input id="followup" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about a dish, branch, deal or delivery…" className={`${input} flex-1`} />
           <button disabled={asking || !q.trim()}
-            className="inline-flex items-center gap-1.5 px-5 min-h-12 rounded-xl bg-ink text-white font-semibold hover:bg-saffron transition-colors disabled:opacity-40 disabled:hover:bg-ink">
+            className="inline-flex items-center gap-1.5 px-5 min-h-12 rounded-full bg-saffron text-white font-semibold shadow-glow hover:bg-saffron-deep transition-colors disabled:opacity-40 disabled:shadow-none disabled:hover:bg-saffron">
             Ask <ArrowRight className="size-4" aria-hidden="true" />
           </button>
         </form>

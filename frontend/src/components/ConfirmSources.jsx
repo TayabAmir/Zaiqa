@@ -35,7 +35,7 @@ export default function ConfirmSources({ brand, sources, onConfirm, busy }) {
         <p className="text-muted mt-2">We found these pages for <b className="text-ink">{brand}</b>. Untick anything that isn't yours and choose your branches.</p>
       </div>
 
-      <div className="rounded-2xl border border-line bg-white divide-y divide-line">
+      <div className="rounded-2xl border border-line bg-white shadow-soft divide-y divide-line">
         {Object.entries(groups).map(([plat, items]) => {
           const Icon = ICON[plat] || Link2
           const picked = items.filter((s) => sel.has(s.id)).length

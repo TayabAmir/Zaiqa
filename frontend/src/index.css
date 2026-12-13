@@ -1,34 +1,77 @@
 @import "tailwindcss";
 
-/* Zaiqa design tokens: flat, warm, high-contrast. Generated with ui-ux-pro-max, adapted to the brand. */
+/* Zaiqa design tokens: bright, warm and calm. One grotesque display face, a quiet body face,
+   saffron as the only loud colour. Contrast notes are against white. */
 @theme {
-  --font-sans: "Karla", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Playfair Display", Georgia, ui-serif, serif;
+  --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink: #1a1410;          /* text, dark surfaces */
-  --color-paper: #fbf7f1;        /* page background */
-  --color-line: #e9e0d3;         /* borders */
-  --color-muted: #6b5d50;        /* secondary text, 5.9:1 on paper */
-  --color-saffron: #c2410c;      /* brand accent on light surfaces, 5.2:1 */
-  --color-saffron-soft: #fdf0e3; /* accent tint */
+  --color-ink: #17120e;          /* text, dark surfaces */
+  --color-paper: #fffdfa;        /* page background: almost white, a touch warm */
+  --color-line: #eee7de;         /* borders */
+  --color-muted: #6e655c;        /* secondary text, 5.6:1 */
+  --color-faint: #a39a90;        /* the grey half of two-tone headlines (large text only) */
+  --color-saffron: #c2410c;      /* brand accent, 5.2:1 */
+  --color-saffron-deep: #9a3412; /* hover */
+  --color-saffron-soft: #fff3e8; /* accent tint */
   --color-turmeric: #f5b342;     /* accent on dark surfaces, 9:1 on ink */
   --color-leaf: #15803d;         /* praise */
-  --color-leaf-soft: #ecf8f0;
+  --color-leaf-soft: #edf9f1;
   --color-chili: #b91c1c;        /* complaints */
-  --color-chili-soft: #fdf0ef;
+  --color-chili-soft: #fdf1f0;
+
+  --shadow-soft: 0 1px 2px rgb(23 18 14 / 0.04), 0 4px 16px -6px rgb(23 18 14 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(23 18 14 / 0.04), 0 18px 40px -16px rgb(23 18 14 / 0.18);
+  --shadow-glow: 0 8px 24px -8px rgb(194 65 12 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.18);
 }
 
 html { background: var(--color-paper); color: var(--color-ink); }
 body { font-family: var(--font-sans); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
-.font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+.font-display { font-family: var(--font-display); letter-spacing: -0.025em; }
+.font-display.font-bold { font-weight: 650; }
+
+/* Two-tone headline: the second half fades to warm grey. */
+.text-faint { color: var(--color-faint); }
+
+/* Hero backdrop: a fine plate-like grid of thin lines, fading out from the centre, with a saffron glow on top. */
+.hero-grid {
+  background-image:
+    radial-gradient(60% 55% at 50% 0%, rgb(251 146 60 / 0.16), transparent 70%),
+    linear-gradient(to right, rgb(23 18 14 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(23 18 14 / 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 44px 44px, 44px 44px;
+  -webkit-mask-image: radial-gradient(75% 70% at 50% 30%, #000 40%, transparent 100%);
+          mask-image: radial-gradient(75% 70% at 50% 30%, #000 40%, transparent 100%);
+}
+
+/* Dark headline panels (verdicts, reports): ink with a soft ember glow and a faint diagonal weave. */
+.panel-ink {
+  background-color: var(--color-ink);
+  background-image:
+    radial-gradient(80% 120% at 100% 0%, rgb(194 65 12 / 0.28), transparent 55%),
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 14px);
+  box-shadow: var(--shadow-lift);
+}
+
+/* Showcase frame on the home page. */
+.showcase {
+  background-color: var(--color-saffron-soft);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgb(194 65 12 / 0.16) 1px, transparent 0);
+  background-size: 18px 18px;
+}
 
 button:not(:disabled), a, summary, label:has(input:not(:disabled)) { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--color-saffron); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--color-saffron); outline-offset: 2px; border-radius: 8px; }
 input:focus-visible, textarea:focus-visible { outline: none; }
 
 @keyframes pulse-dot { 0%,100% { opacity: .35 } 50% { opacity: 1 } }
 .pulse-dot { animation: pulse-dot 1.2s ease-in-out infinite; }
+@keyframes ring { 0% { transform: scale(.6); opacity: .7 } 100% { transform: scale(1.6); opacity: 0 } }
+.ring-pulse { animation: ring 1.8s ease-out infinite; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+.rise { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
